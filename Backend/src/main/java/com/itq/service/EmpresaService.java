@@ -28,17 +28,6 @@ public class EmpresaService {
     private final ConfirmacionCuentaService confirmacionCuentaService =
             new ConfirmacionCuentaService();
 
-    private static boolean SRI_VALIDATION_SKIP;
-
-    static {
-        com.itq.config.ApplicationInitializer.initialize();
-        String valor = System.getenv("SRI_VALIDATION_SKIP");
-        if (valor == null || valor.isBlank()) {
-            valor = System.getProperty("SRI_VALIDATION_SKIP");
-        }
-        SRI_VALIDATION_SKIP = valor != null && valor.trim().equalsIgnoreCase("true");
-    }
-
     private static final Pattern PATRON_CORREO =
             Pattern.compile(
                     "^[A-Za-z0-9+_.-]+@[A-Za-z0-9.-]+$"
@@ -143,11 +132,8 @@ public class EmpresaService {
             );
         }
 
-        boolean existeEnSri = true;
-
-        if (!SRI_VALIDATION_SKIP) {
-            existeEnSri = rucSriService.existeEnSri(rucLimpio);
-        }
+        boolean existeEnSri =
+                rucSriService.existeEnSri(rucLimpio);
 
         if (!existeEnSri) {
 
@@ -410,11 +396,8 @@ public class EmpresaService {
             );
         }
 
-        boolean existeEnSri = true;
-
-        if (!SRI_VALIDATION_SKIP) {
-            existeEnSri = rucSriService.existeEnSri(ruc);
-        }
+        boolean existeEnSri =
+                rucSriService.existeEnSri(ruc);
 
         if (!existeEnSri) {
 

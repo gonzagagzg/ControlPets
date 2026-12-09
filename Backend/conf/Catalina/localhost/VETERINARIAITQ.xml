@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<Context docBase="C:\Users\Hugs\Desktop\Code\ControlPets_administrador_veterinarias\ControlPets\Backend\src\main\java\com\itq">
+  <Resources cacheMaxSize="10240">
+    <PreResources base="C:/Users/Hugs/Desktop/Code/ControlPets_administrador_veterinarias/ControlPets/Backend/target/classes" className="org.apache.catalina.webresources.DirResourceSet" webAppMount="/WEB-INF/classes"/>
+    <PostResources base="C:/Users/Hugs/.m2/repository/org/postgresql/postgresql/42.7.7/postgresql-42.7.7.jar" className="org.apache.catalina.webresources.FileResourceSet" webAppMount="/WEB-INF/lib/postgresql-42.7.7.jar"/>
+    <PostResources base="C:/Users/Hugs/.m2/repository/org/checkerframework/checker-qual/3.49.3/checker-qual-3.49.3.jar" className="org.apache.catalina.webresources.FileResourceSet" webAppMount="/WEB-INF/lib/checker-qual-3.49.3.jar"/>
+    <PostResources base="C:/Users/Hugs/.m2/repository/com/zaxxer/HikariCP/6.3.0/HikariCP-6.3.0.jar" className="org.apache.catalina.webresources.FileResourceSet" webAppMount="/WEB-INF/lib/HikariCP-6.3.0.jar"/>
+    <PostResources base="C:/Users/Hugs/.m2/repository/org/slf4j/slf4j-api/1.7.36/slf4j-api-1.7.36.jar" className="org.apache.catalina.webresources.FileResourceSet" webAppMount="/WEB-INF/lib/slf4j-api-1.7.36.jar"/>
+    <PostResources base="C:/Users/Hugs/.m2/repository/com/sun/mail/jakarta.mail/2.0.1/jakarta.mail-2.0.1.jar" className="org.apache.catalina.webresources.FileResourceSet" webAppMount="/WEB-INF/lib/jakarta.mail-2.0.1.jar"/>
+    <PostResources base="C:/Users/Hugs/.m2/repository/com/sun/activation/jakarta.activation/2.0.1/jakarta.activation-2.0.1.jar" className="org.apache.catalina.webresources.FileResourceSet" webAppMount="/WEB-INF/lib/jakarta.activation-2.0.1.jar"/>
+    <PostResources base="C:/Users/Hugs/.m2/repository/com/google/code/gson/gson/2.13.1/gson-2.13.1.jar" className="org.apache.catalina.webresources.FileResourceSet" webAppMount="/WEB-INF/lib/gson-2.13.1.jar"/>
+    <PostResources base="C:/Users/Hugs/.m2/repository/com/google/errorprone/error_prone_annotations/2.38.0/error_prone_annotations-2.38.0.jar" className="org.apache.catalina.webresources.FileResourceSet" webAppMount="/WEB-INF/lib/error_prone_annotations-2.38.0.jar"/>
+    <PostResources base="C:/Users/Hugs/.m2/repository/org/mindrot/jbcrypt/0.4/jbcrypt-0.4.jar" className="org.apache.catalina.webresources.FileResourceSet" webAppMount="/WEB-INF/lib/jbcrypt-0.4.jar"/>
+    <PostResources base="C:/Users/Hugs/.m2/repository/com/auth0/java-jwt/4.5.0/java-jwt-4.5.0.jar" className="org.apache.catalina.webresources.FileResourceSet" webAppMount="/WEB-INF/lib/java-jwt-4.5.0.jar"/>
+    <PostResources base="C:/Users/Hugs/.m2/repository/com/fasterxml/jackson/core/jackson-core/2.15.4/jackson-core-2.15.4.jar" className="org.apache.catalina.webresources.FileResourceSet" webAppMount="/WEB-INF/lib/jackson-core-2.15.4.jar"/>
+    <PostResources base="C:/Users/Hugs/.m2/repository/com/fasterxml/jackson/core/jackson-databind/2.15.4/jackson-databind-2.15.4.jar" className="org.apache.catalina.webresources.FileResourceSet" webAppMount="/WEB-INF/lib/jackson-databind-2.15.4.jar"/>
+    <PostResources base="C:/Users/Hugs/.m2/repository/com/fasterxml/jackson/core/jackson-annotations/2.15.4/jackson-annotations-2.15.4.jar" className="org.apache.catalina.webresources.FileResourceSet" webAppMount="/WEB-INF/lib/jackson-annotations-2.15.4.jar"/>
+    <PostResources base="C:/Users/Hugs/.m2/repository/io/github/cdimascio/dotenv-java/3.0.0/dotenv-java-3.0.0.jar" className="org.apache.catalina.webresources.FileResourceSet" webAppMount="/WEB-INF/lib/dotenv-java-3.0.0.jar"/>
+  </Resources>
+</Context>
