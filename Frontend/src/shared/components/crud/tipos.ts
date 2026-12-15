@@ -85,4 +85,20 @@ export interface ConfiguracionCrud<T> {
    * al usuario a un error 403 del backend.
    */
   bloqueoGestion?: (registro: T) => string | null
+  /**
+   * Módulo de permisos (ej. 'PRODUCTOS'). Si se indica, los botones Nuevo,
+   * Editar y Eliminar solo aparecen cuando el rol tiene CREAR, EDITAR o
+   * ELIMINAR en ese módulo. El backend lo vuelve a validar siempre.
+   */
+  modulo?: string
+  /**
+   * Datos comunes a todas las veterinarias (especies, razas, vacunas, IVA):
+   * cualquiera puede consultarlos, pero solo el SuperUsuario los modifica.
+   */
+  soloSuperUsuarioEdita?: boolean
+  /**
+   * Género gramatical del singular, para "Nuevo producto" / "Nueva mascota".
+   * Si no se indica, se usa femenino cuando el singular termina en "a".
+   */
+  genero?: 'f' | 'm'
 }

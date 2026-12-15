@@ -58,6 +58,7 @@ export function PaginaMascotas() {
     <PaginaCrud<Mascota>
       titulo="Mascotas"
       singular="mascota"
+      modulo="MASCOTAS"
       descripcion="Pacientes de la clínica"
       api={mascotasApi}
       campoId="idMascota"

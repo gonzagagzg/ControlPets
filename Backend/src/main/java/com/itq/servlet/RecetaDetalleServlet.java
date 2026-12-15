@@ -1,5 +1,9 @@
 package com.itq.servlet;
 
+import jakarta.servlet.ServletException;
+
+import com.itq.security.Autorizacion;
+
 import com.itq.dto.ApiResponse;
 import com.itq.model.RecetaDetalle;
 import com.itq.service.RecetaDetalleService;
@@ -15,6 +19,29 @@ import java.util.UUID;
 public class RecetaDetalleServlet extends HttpServlet {
     private final RecetaDetalleService service = new RecetaDetalleService();
 
+
+    /**
+     * Control de acceso previo a doGet/doPost/doPut/doDelete.
+     * Detalle de recetas: permisos del módulo RECETAS según el método HTTP.
+     */
+    @Override
+    protected void service(
+            HttpServletRequest req,
+            HttpServletResponse resp
+    ) throws ServletException, IOException {
+
+        try {
+
+            Autorizacion.exigirSegunMetodo(req, "RECETAS");
+
+        } catch (SecurityException e) {
+
+            HttpUtil.error(resp, 403, e.getMessage());
+            return;
+        }
+
+        super.service(req, resp);
+    }
     @Override protected void doGet(HttpServletRequest req, HttpServletResponse resp) throws IOException {
         try {
             UUID idEmpresa = obtenerIdEmpresa(req);

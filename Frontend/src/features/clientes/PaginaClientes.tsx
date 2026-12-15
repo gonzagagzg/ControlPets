@@ -22,7 +22,9 @@ import {
   MIN_DIGITOS_TELEFONO,
   PATRON_CORREO,
   PATRON_NOMBRE,
+  errorDireccion,
   limpiarDigitos,
+  limpiarDireccion,
   limpiarNombre,
   limpiarTelefono,
 } from '@/shared/lib/validacion'
@@ -418,7 +420,7 @@ function ModalCliente({
         <Campo
           etiqueta={esRuc ? 'RUC' : 'Cédula'}
           requerido
-          ayuda={esRuc ? '13 dígitos, RUC ecuatoriano (validación SRI)' : '10 dígitos, cédula ecuatoriana (validación SRI)'}
+          ayuda={esRuc ? '13 dígitos, RUC ecuatoriano' : '10 dígitos, cédula ecuatoriana'}
           error={errorDocumento}
         >
           <Input
@@ -445,8 +447,16 @@ function ModalCliente({
           />
         </Campo>
 
-        <Campo etiqueta="Dirección">
-          <Input value={direccion} onChange={(e) => setDireccion(e.target.value)} maxLength={200} />
+        <Campo
+          etiqueta="Dirección"
+          ayuda="Opcional. Calle, número y referencia; no puede ser solo números."
+          error={direccion.length > 0 ? errorDireccion(direccion) : undefined}
+        >
+          <Input
+            value={direccion}
+            onChange={(e) => setDireccion(limpiarDireccion(e.target.value))}
+            maxLength={200}
+          />
         </Campo>
 
         <Campo etiqueta="Correo" error={errorCorreo}>
@@ -485,6 +495,7 @@ function ModalCliente({
             disabled={
               (documentoCompleto && !documentoValido) ||
               nombresInvalidos ||
+              (direccion.length > 0 && Boolean(errorDireccion(direccion))) ||
               correoInvalido ||
               telefonoCorto ||
               faltaEmpresa

@@ -9,7 +9,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 public class RecetaDAO {
-    private static final String COLUMNAS = "id_receta, id_empresa, id_historial, indicaciones_generales";
+    private static final String COLUMNAS = "id_receta, id_empresa, id_historial, indicaciones_generales, estado, fecha_despacho, id_usuario_despacho";
 
     public List<Receta> listar() throws SQLException {
         String sql = "SELECT " + COLUMNAS + " FROM receta ORDER BY id_receta";
@@ -108,6 +108,9 @@ public class RecetaDAO {
         obj.setIdEmpresa(rs.getObject("id_empresa", UUID.class));
         obj.setIdHistorial(rs.getObject("id_historial", UUID.class));
         obj.setIndicacionesGenerales(rs.getString("indicaciones_generales"));
+        obj.setEstado(rs.getString("estado"));
+        obj.setFechaDespacho(rs.getObject("fecha_despacho", java.time.OffsetDateTime.class));
+        obj.setIdUsuarioDespacho(rs.getObject("id_usuario_despacho", UUID.class));
         return obj;
     }
 }

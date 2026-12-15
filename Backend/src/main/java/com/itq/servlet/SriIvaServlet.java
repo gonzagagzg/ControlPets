@@ -1,5 +1,9 @@
 package com.itq.servlet;
 
+import jakarta.servlet.ServletException;
+
+import com.itq.security.Autorizacion;
+
 import com.itq.dto.ApiResponse;
 import com.itq.model.SriIva;
 import com.itq.service.SriIvaService;
@@ -14,6 +18,29 @@ import java.sql.SQLException;
 public class SriIvaServlet extends HttpServlet {
     private final SriIvaService service = new SriIvaService();
 
+
+    /**
+     * Control de acceso previo a doGet/doPost/doPut/doDelete.
+     * Tarifas de IVA: lectura para todos, cambios solo SuperUsuario.
+     */
+    @Override
+    protected void service(
+            HttpServletRequest req,
+            HttpServletResponse resp
+    ) throws ServletException, IOException {
+
+        try {
+
+            Autorizacion.exigirLecturaLibreEscrituraSuperUsuario(req);
+
+        } catch (SecurityException e) {
+
+            HttpUtil.error(resp, 403, e.getMessage());
+            return;
+        }
+
+        super.service(req, resp);
+    }
     @Override protected void doGet(HttpServletRequest req, HttpServletResponse resp) throws IOException {
         try {
             String raw = valorId(req);

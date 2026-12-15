@@ -1,5 +1,7 @@
 package com.itq.service;
 
+
+import com.itq.validation.CampoValidator;
 import com.itq.dao.RolDAO;
 import com.itq.dao.UsuarioDAO;
 import com.itq.model.Rol;
@@ -624,13 +626,15 @@ public class UsuarioService {
         }
 
         obj.setUsuario(
-                obj.getUsuario()
-                        .trim()
+                CampoValidator.usuario(
+                        obj.getUsuario()
+                )
         );
 
         obj.setNombres(
-                obj.getNombres()
-                        .trim()
+                CampoValidator.nombresPersona(
+                        obj.getNombres()
+                )
         );
 
         /*

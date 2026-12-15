@@ -18,6 +18,9 @@ import java.util.UUID;
 @WebServlet("/api/citas/*")
 public class CitaServlet extends HttpServlet {
 
+    private final com.itq.dao.VeterinarioDAO veterinarioDao =
+            new com.itq.dao.VeterinarioDAO();
+
     private final CitaService service =
             new CitaService();
 
@@ -152,6 +155,14 @@ public class CitaServlet extends HttpServlet {
                                     Cita.class
                             );
 
+            if (obj != null) {
+
+                // Toda cita nueva nace "Pendiente"; el estado se cambia al editar.
+                obj.setEstado("Pendiente");
+
+                asignarVeterinarioPropio(req, obj, idEmpresa);
+            }
+
             Cita creada =
                     service.crear(
                             obj,
@@ -250,6 +261,8 @@ public class CitaServlet extends HttpServlet {
             }
 
             obj.setIdCita(id);
+
+            asignarVeterinarioPropio(req, obj, idEmpresa);
 
             if (!service.actualizar(
                     obj,
@@ -426,5 +439,33 @@ public class CitaServlet extends HttpServlet {
         return valor.isBlank()
                 ? null
                 : valor;
+    }
+
+    /**
+     * Si quien agenda o edita es un Veterinario, la cita queda siempre
+     * a su nombre: no puede asignar citas a otro veterinario.
+     */
+    private void asignarVeterinarioPropio(
+            HttpServletRequest req,
+            Cita obj,
+            UUID idEmpresa
+    ) throws SQLException {
+
+        if (!Autorizacion.tieneRol(req, "Veterinario")) {
+            return;
+        }
+
+        UUID idUsuario =
+                (UUID) req.getAttribute("idUsuario");
+
+        obj.setIdVeterinario(
+                veterinarioDao
+                        .buscarPorUsuarioYEmpresa(idUsuario, idEmpresa)
+                        .orElseThrow(() -> new IllegalArgumentException(
+                                "Su usuario aún no está registrado como veterinario. "
+                                        + "Pida al administrador que lo registre en Veterinarios"
+                        ))
+                        .getIdVeterinario()
+        );
     }
 }

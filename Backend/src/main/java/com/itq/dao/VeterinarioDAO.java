@@ -159,6 +159,46 @@ public class VeterinarioDAO {
         }
     }
 
+    /**
+     * Veterinario vinculado a un usuario dentro de una empresa.
+     * Se usa para que un usuario con rol Veterinario agende a su nombre.
+     */
+    public Optional<Veterinario> buscarPorUsuarioYEmpresa(
+            UUID idUsuario,
+            UUID idEmpresa
+    ) throws SQLException {
+
+        String sql = """
+                SELECT v.id_veterinario,
+                       v.id_usuario,
+                       v.id_empresa,
+                       v.codigo_veterinario,
+                       v.especialidad,
+                       u.usuario,
+                       u.nombres
+                FROM veterinario v
+                INNER JOIN usuario u ON u.id_usuario = v.id_usuario
+                WHERE v.id_usuario = ?
+                  AND v.id_empresa = ?
+                """;
+
+        try (
+                Connection cn = ConexionBD.obtenerConexion();
+                PreparedStatement ps = cn.prepareStatement(sql)
+        ) {
+
+            ps.setObject(1, idUsuario);
+            ps.setObject(2, idEmpresa);
+
+            try (ResultSet rs = ps.executeQuery()) {
+
+                return rs.next()
+                        ? Optional.of(mapear(rs))
+                        : Optional.empty();
+            }
+        }
+    }
+
     // =========================================================
     // CREAR
     // =========================================================

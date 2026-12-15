@@ -84,6 +84,8 @@ public class RecetaService {
             );
         }
 
+        exigirNoDespachada(obj.getIdReceta());
+
         if (superUsuario) {
             validar(obj);
 
@@ -115,6 +117,9 @@ public class RecetaService {
             UUID idEmpresa,
             boolean superUsuario
     ) throws SQLException {
+
+        exigirNoDespachada(idReceta);
+
 
         if (superUsuario) {
             return dao.eliminar(idReceta);
@@ -172,4 +177,20 @@ public class RecetaService {
     }
 
     private boolean vacio(String valor) { return valor == null || valor.trim().isEmpty(); }
+
+    /**
+     * Una receta ya entregada en farmacia no se puede modificar ni borrar:
+     * el stock ya se descontó con esos medicamentos.
+     */
+    private void exigirNoDespachada(UUID idReceta) throws SQLException {
+        if (idReceta == null) {
+            return;
+        }
+        Optional<Receta> actual = dao.buscarPorId(idReceta);
+        if (actual.isPresent() && "Despachada".equalsIgnoreCase(actual.get().getEstado())) {
+            throw new IllegalArgumentException(
+                    "La receta ya fue despachada en farmacia y no se puede modificar"
+            );
+        }
+    }
 }

@@ -1,5 +1,7 @@
 package com.itq.service;
 
+
+import com.itq.validation.CampoValidator;
 import com.itq.dao.ClienteDAO;
 import com.itq.dto.PaginaResponse;
 import com.itq.model.Cliente;
@@ -322,9 +324,11 @@ public class ClienteService {
             );
         }
 
+        // Se rechazan letras o símbolos (antes se borraban en silencio).
         String identificacion =
-                EcuadorValidator.limpiarNumero(
-                        obj.getIdentificacion()
+                CampoValidator.soloDigitos(
+                        obj.getIdentificacion(),
+                        "La identificación"
                 );
 
         if (identificacion == null) {
@@ -389,24 +393,24 @@ public class ClienteService {
             );
         }
 
+        // Con cédula: nombres de persona (solo letras).
+        // Con RUC: razón social (letras y números, al menos una letra).
         obj.setNombres(
-                obj.getNombres()
-                        .trim()
+                tipoDocumento.equals("RUC")
+                        ? CampoValidator.razonSocial(obj.getNombres())
+                        : CampoValidator.nombresPersona(obj.getNombres())
         );
 
         // -----------------------------------------------------
         // DIRECCIÓN
         // -----------------------------------------------------
 
-        if (!vacio(
-                obj.getDireccion()
-        )) {
-
-            obj.setDireccion(
-                    obj.getDireccion()
-                            .trim()
-            );
-        }
+        // Opcional, pero si se ingresa no puede ser solo números.
+        obj.setDireccion(
+                CampoValidator.direccionOpcional(
+                        obj.getDireccion()
+                )
+        );
 
         // -----------------------------------------------------
         // CORREO
@@ -439,28 +443,12 @@ public class ClienteService {
         // TELÉFONO
         // -----------------------------------------------------
 
-        if (!vacio(
-                obj.getTelefono()
-        )) {
-
-            String telefono =
-                    EcuadorValidator.limpiarNumero(
-                            obj.getTelefono()
-                    );
-
-            if (telefono == null ||
-                    telefono.length() < 7 ||
-                    telefono.length() > 15) {
-
-                throw new IllegalArgumentException(
-                        "El teléfono no es válido"
-                );
-            }
-
-            obj.setTelefono(
-                    telefono
-            );
-        }
+        // Opcional: 7 a 10 dígitos, sin letras ni símbolos.
+        obj.setTelefono(
+                CampoValidator.telefonoOpcional(
+                        obj.getTelefono()
+                )
+        );
     }
 
     // =========================================================

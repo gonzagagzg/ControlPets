@@ -46,6 +46,8 @@ export interface Raza {
 export interface Vacuna {
   idVacuna: number
   nombre: string
+  /** Cada cuántos meses se repite (refuerzo). null = dosis única. */
+  intervaloMeses: number | null
 }
 
 export interface Categoria {
@@ -256,6 +258,9 @@ export interface Veterinario {
   idEmpresa: Uuid
   codigoVeterinario: string | null
   especialidad: string | null
+  /** Datos del usuario vinculado (los devuelve el backend). */
+  usuario?: string
+  nombres?: string
 }
 
 export const ESTADOS_MENSUALIDAD = ['PENDIENTE', 'PAGADA', 'VENCIDA'] as const
@@ -303,6 +308,12 @@ export interface MascotaVacuna {
   idMascota: Uuid
   idVacuna: number
   fechaAplicacion: IsoDate
+  lote: string | null
+  /** Calculada por el backend: aplicación + intervalo de la vacuna. */
+  fechaProximaDosis: IsoDate | null
+  /** Veterinario que aplicó la vacuna. */
+  idVeterinario: Uuid | null
+  observaciones: string | null
 }
 
 export const ESTADOS_CITA = ['Pendiente', 'Atendida', 'Cancelada'] as const
@@ -332,6 +343,10 @@ export interface Receta {
   idEmpresa: Uuid
   idHistorial: Uuid
   indicacionesGenerales: string | null
+  /** 'Pendiente' hasta que Farmacia la entrega; luego 'Despachada'. */
+  estado: 'Pendiente' | 'Despachada'
+  fechaDespacho: string | null
+  idUsuarioDespacho: Uuid | null
 }
 
 export interface RecetaDetalle {
@@ -341,6 +356,8 @@ export interface RecetaDetalle {
   dosis: string
   frecuencia: string
   duracionDias: number
+  /** Unidades a entregar en farmacia. */
+  cantidad: number
 }
 
 /* ------------------------------------------------- inventario / facturación */

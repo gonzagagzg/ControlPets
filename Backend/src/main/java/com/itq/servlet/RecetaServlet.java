@@ -1,5 +1,9 @@
 package com.itq.servlet;
 
+import jakarta.servlet.ServletException;
+
+import com.itq.security.Autorizacion;
+
 import com.itq.dto.ApiResponse;
 import com.itq.model.Receta;
 import com.itq.service.RecetaService;
@@ -15,6 +19,34 @@ import java.util.UUID;
 public class RecetaServlet extends HttpServlet {
     private final RecetaService service = new RecetaService();
 
+
+    /**
+     * Control de acceso previo a doGet/doPost/doPut/doDelete.
+     * Recetas: permisos del módulo RECETAS según el método HTTP.
+     */
+    @Override
+    protected void service(
+            HttpServletRequest req,
+            HttpServletResponse resp
+    ) throws ServletException, IOException {
+
+        try {
+
+            if (esDespacho(req)) {
+                // POST /api/recetas/{id}/despachar: entrega en farmacia.
+                Autorizacion.exigir(req, "RECETAS", "DESPACHAR");
+            } else {
+                Autorizacion.exigirSegunMetodo(req, "RECETAS");
+            }
+
+        } catch (SecurityException e) {
+
+            HttpUtil.error(resp, 403, e.getMessage());
+            return;
+        }
+
+        super.service(req, resp);
+    }
     @Override protected void doGet(HttpServletRequest req, HttpServletResponse resp) throws IOException {
         try {
             UUID idEmpresa = obtenerIdEmpresa(req);
@@ -37,6 +69,10 @@ public class RecetaServlet extends HttpServlet {
     }
 
     @Override protected void doPost(HttpServletRequest req, HttpServletResponse resp) throws IOException {
+        if (esDespacho(req)) {
+            despachar(req, resp);
+            return;
+        }
         try {
             UUID idEmpresa = obtenerIdEmpresa(req);
             boolean superUsuario = esSuperUsuario(req);
@@ -109,5 +145,39 @@ public class RecetaServlet extends HttpServlet {
         if (path == null || path.equals("/") || path.isBlank()) return null;
         String valor = path.substring(1).split("/")[0];
         return valor.isBlank() ? null : valor;
+    }
+
+    // =========================================================
+    // DESPACHO EN FARMACIA
+    // =========================================================
+
+    private final com.itq.service.DespachoRecetaService despachoService =
+            new com.itq.service.DespachoRecetaService();
+
+    /** ¿Es POST /api/recetas/{id}/despachar ? */
+    private boolean esDespacho(HttpServletRequest req) {
+        String path = req.getPathInfo();
+        return "POST".equalsIgnoreCase(req.getMethod())
+                && path != null
+                && path.matches("^/[^/]+/despachar/?$");
+    }
+
+    private void despachar(HttpServletRequest req, HttpServletResponse resp) throws IOException {
+        UUID idReceta;
+        try {
+            idReceta = UUID.fromString(req.getPathInfo().split("/")[1]);
+        } catch (Exception e) {
+            HttpUtil.error(resp, 400, "Identificador inválido");
+            return;
+        }
+        try {
+            UUID idEmpresa = obtenerIdEmpresa(req);
+            UUID idUsuario = (UUID) req.getAttribute("idUsuario");
+            despachoService.despachar(idReceta, idEmpresa, idUsuario);
+            HttpUtil.json(resp, 200, ApiResponse.ok(
+                    "Receta despachada. El stock se descontó del inventario.",
+                    service.buscarPorId(idReceta, idEmpresa, false).orElse(null)));
+        } catch (IllegalArgumentException e) { HttpUtil.errorValidacion(resp, e); }
+          catch (SQLException e) { HttpUtil.errorBaseDatos(resp, e); }
     }
 }

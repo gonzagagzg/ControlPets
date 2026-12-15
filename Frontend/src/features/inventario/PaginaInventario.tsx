@@ -80,6 +80,7 @@ export function PaginaInventario() {
       <PaginaCrud<MovimientoInventario>
         titulo="Movimientos de inventario"
         singular="movimiento"
+        modulo="INVENTARIO"
         descripcion="Kardex de ingresos, egresos, ventas y ajustes"
         api={movimientosApi}
         campoId="idMovimiento"

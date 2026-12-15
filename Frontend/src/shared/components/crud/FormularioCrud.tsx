@@ -22,6 +22,9 @@ function aValorInput(tipo: TipoCampo, bruto: unknown): unknown {
     return Number.isNaN(numero) ? String(bruto) : String(numero)
   }
 
+  // Un registro nuevo nace activo ("Sí"), en vez de mostrar el selector vacío.
+  if (tipo === 'booleano') return bruto === false || bruto === 'false' ? 'false' : 'true'
+
   return bruto ?? ''
 }
 

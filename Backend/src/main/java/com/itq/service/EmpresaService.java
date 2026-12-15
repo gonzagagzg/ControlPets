@@ -7,6 +7,7 @@ import com.itq.dto.ValidacionRucResponse;
 import com.itq.model.Empresa;
 import com.itq.util.PasswordUtil;
 import com.itq.validation.EcuadorValidator;
+import com.itq.validation.EmpresaValidator;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -95,12 +96,9 @@ public class EmpresaService {
         }
 
         String rucLimpio =
-                EcuadorValidator.limpiarNumero(
-                        ruc
-                );
+                ruc.trim();
 
-        if (rucLimpio == null ||
-                rucLimpio.length() != 13) {
+        if (!rucLimpio.matches("\\d{13}")) {
 
             return new ValidacionRucResponse(
                     rucLimpio,
@@ -481,6 +479,26 @@ public class EmpresaService {
                 obj
         );
 
+        Empresa actual =
+                buscarPorId(
+                        obj.getIdEmpresa()
+                ).orElseThrow(
+                        () -> new IllegalArgumentException(
+                                "La veterinaria no existe"
+                        )
+                );
+
+        /*
+         * Si se cambia el RUC, el nuevo debe estar libre y existir en el SRI
+         * (las mismas reglas que al crear la veterinaria).
+         */
+        if (!obj.getRuc().equals(actual.getRuc())) {
+
+            validarRucParaCreacion(
+                    obj.getRuc()
+            );
+        }
+
         return dao.actualizar(
                 obj
         );
@@ -642,58 +660,12 @@ public class EmpresaService {
             Empresa obj
     ) {
 
-        if (vacio(
-                obj.getRuc()
-        )) {
-
-            throw new IllegalArgumentException(
-                    "El RUC es obligatorio"
-            );
-        }
-
-        String rucLimpio =
-                EcuadorValidator.limpiarNumero(
-                        obj.getRuc()
-                );
-
-        if (rucLimpio == null ||
-                rucLimpio.length() != 13) {
-
-            throw new IllegalArgumentException(
-                    "El RUC debe contener 13 dígitos"
-            );
-        }
-
-        if (!EcuadorValidator.rucValido(
-                rucLimpio
-        )) {
-
-            throw new IllegalArgumentException(
-                    "El RUC ecuatoriano no es válido"
-            );
-        }
-
-        obj.setRuc(
-                rucLimpio
-        );
-
-        if (vacio(
-                obj.getRazonSocial()
-        )) {
-
-            throw new IllegalArgumentException(
-                    "La razón social es obligatoria"
-            );
-        }
-
-        if (vacio(
-                obj.getDireccion()
-        )) {
-
-            throw new IllegalArgumentException(
-                    "La dirección es obligatoria"
-            );
-        }
+        /*
+         * Todas las reglas de formato viven en EmpresaValidator
+         * (probadas en src/test/java/.../EmpresaValidatorTest.java).
+         * Los valores con caracteres no permitidos se rechazan;
+         * nunca se "limpian" en silencio.
+         */
 
         if (obj.isActivo() == null) {
 
@@ -702,81 +674,25 @@ public class EmpresaService {
             );
         }
 
+        obj.setRuc(
+                EmpresaValidator.ruc(obj.getRuc())
+        );
+
         obj.setRazonSocial(
-                obj.getRazonSocial()
-                        .trim()
+                EmpresaValidator.razonSocial(obj.getRazonSocial())
         );
 
         obj.setDireccion(
-                obj.getDireccion()
-                        .trim()
+                EmpresaValidator.direccion(obj.getDireccion())
         );
 
-        // -----------------------------------------------------
-        // CORREO
-        // -----------------------------------------------------
+        obj.setCorreo(
+                EmpresaValidator.correo(obj.getCorreo())
+        );
 
-        if (!vacio(
-                obj.getCorreo()
-        )) {
-
-            String correo =
-                    obj.getCorreo()
-                            .trim()
-                            .toLowerCase();
-
-            if (!PATRON_CORREO
-                    .matcher(correo)
-                    .matches()) {
-
-                throw new IllegalArgumentException(
-                        "El correo electrónico no es válido"
-                );
-            }
-
-            obj.setCorreo(
-                    correo
-            );
-
-        } else {
-
-            obj.setCorreo(
-                    null
-            );
-        }
-
-        // -----------------------------------------------------
-        // TELÉFONO
-        // -----------------------------------------------------
-
-        if (!vacio(
-                obj.getTelefono()
-        )) {
-
-            String telefono =
-                    EcuadorValidator.limpiarNumero(
-                            obj.getTelefono()
-                    );
-
-            if (telefono == null ||
-                    telefono.length() < 7 ||
-                    telefono.length() > 15) {
-
-                throw new IllegalArgumentException(
-                        "El teléfono no es válido"
-                );
-            }
-
-            obj.setTelefono(
-                    telefono
-            );
-
-        } else {
-
-            obj.setTelefono(
-                    null
-            );
-        }
+        obj.setTelefono(
+                EmpresaValidator.telefono(obj.getTelefono())
+        );
     }
 
     // =========================================================
@@ -786,6 +702,14 @@ public class EmpresaService {
     private void validarAdmin(
             EmpresaConAdminRequest request
     ) {
+
+        request.setAdminUsuario(
+                EmpresaValidator.usuario(request.getAdminUsuario())
+        );
+
+        request.setAdminNombres(
+                EmpresaValidator.nombres(request.getAdminNombres())
+        );
 
         if (vacio(
                 request.getAdminUsuario()

@@ -1,5 +1,6 @@
 package com.itq.model;
 
+import java.time.OffsetDateTime;
 import java.util.UUID;
 
 public class Receta {
@@ -7,6 +8,10 @@ public class Receta {
     private UUID idEmpresa;
     private UUID idHistorial;
     private String indicacionesGenerales;
+    /** Pendiente | Despachada (la cambia solo el despacho en farmacia). */
+    private String estado;
+    private OffsetDateTime fechaDespacho;
+    private UUID idUsuarioDespacho;
 
     public Receta() {}
 
@@ -16,6 +21,12 @@ public class Receta {
     public void setIdEmpresa(UUID idEmpresa) { this.idEmpresa = idEmpresa; }
     public UUID getIdHistorial() { return idHistorial; }
     public void setIdHistorial(UUID idHistorial) { this.idHistorial = idHistorial; }
+    public String getEstado() { return estado; }
+    public void setEstado(String estado) { this.estado = estado; }
+    public OffsetDateTime getFechaDespacho() { return fechaDespacho; }
+    public void setFechaDespacho(OffsetDateTime fechaDespacho) { this.fechaDespacho = fechaDespacho; }
+    public UUID getIdUsuarioDespacho() { return idUsuarioDespacho; }
+    public void setIdUsuarioDespacho(UUID idUsuarioDespacho) { this.idUsuarioDespacho = idUsuarioDespacho; }
     public String getIndicacionesGenerales() { return indicacionesGenerales; }
     public void setIndicacionesGenerales(String indicacionesGenerales) { this.indicacionesGenerales = indicacionesGenerales; }
 }

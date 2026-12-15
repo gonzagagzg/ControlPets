@@ -3,16 +3,19 @@ import type { ColumnDef } from '@tanstack/react-table'
 import { PaginaCrud } from '@/shared/components/crud/PaginaCrud'
 import { CabeceraPagina } from '@/shared/components/ui'
 import { cn, indexarPor } from '@/shared/lib/utils'
-import { categoriasApi, especiesApi, razasApi, sriIvaApi, vacunasApi } from '@/shared/api/recursos'
-import type { Categoria, Especie, Raza, SriIva, Vacuna } from '@/shared/types/api'
+import { especiesApi, razasApi, sriIvaApi, vacunasApi } from '@/shared/api/recursos'
+import type { Especie, Raza, SriIva, Vacuna } from '@/shared/types/api'
 
 /**
- * Los cinco catálogos comparten pantalla mediante pestañas: son tablas cortas
- * y de baja frecuencia de uso; darles una entrada de menú a cada una satura
- * la navegación sin aportar nada.
+ * "Datos generales": tablas comunes a TODAS las veterinarias (especies,
+ * razas, vacunas y tarifas de IVA). Solo el SuperUsuario las modifica; el
+ * resto de roles las usa ya cargadas en sus formularios.
+ *
+ * Las categorías de producto son propias de cada veterinaria y están en
+ * Comercial → Categorías de productos (PaginaCategorias).
  */
 
-const PESTANIAS = ['Especies', 'Razas', 'Vacunas', 'Categorías', 'IVA (SRI)'] as const
+const PESTANIAS = ['Especies', 'Razas', 'Vacunas', 'IVA (SRI)'] as const
 type Pestania = (typeof PESTANIAS)[number]
 
 export function PaginaCatalogos() {
@@ -21,8 +24,8 @@ export function PaginaCatalogos() {
   return (
     <>
       <CabeceraPagina
-        titulo="Catálogos"
-        descripcion="Tablas maestras que alimentan el resto de módulos"
+        titulo="Datos generales"
+        descripcion="Especies, razas, vacunas e IVA comunes a todas las veterinarias"
       />
 
       <div className="mb-4 flex flex-nowrap gap-1 overflow-x-auto pb-1 border-b border-slate-200 scrollbar-hide">
@@ -45,7 +48,6 @@ export function PaginaCatalogos() {
       {activa === 'Especies' && <TabEspecies />}
       {activa === 'Razas' && <TabRazas />}
       {activa === 'Vacunas' && <TabVacunas />}
-      {activa === 'Categorías' && <TabCategorias />}
       {activa === 'IVA (SRI)' && <TabIva />}
     </>
   )
@@ -64,6 +66,8 @@ function TabEspecies() {
     <PaginaCrud<Especie>
       titulo="Especies"
       singular="especie"
+      genero="f"
+      soloSuperUsuarioEdita
       api={especiesApi}
       campoId="idEspecie"
       columnas={columnas}
@@ -102,6 +106,7 @@ function TabRazas() {
     <PaginaCrud<Raza>
       titulo="Razas"
       singular="raza"
+      soloSuperUsuarioEdita
       api={razasApi}
       campoId="idRaza"
       cargando={especies.isLoading}
@@ -136,6 +141,11 @@ function TabVacunas() {
     () => [
       { accessorKey: 'idVacuna', header: 'ID', size: 60 },
       { accessorKey: 'nombre', header: 'Nombre' },
+      {
+        id: 'intervalo',
+        header: 'Refuerzo',
+        accessorFn: (v) => (v.intervaloMeses ? `Cada ${v.intervaloMeses} meses` : 'Dosis única'),
+      },
     ],
     [],
   )
@@ -144,41 +154,19 @@ function TabVacunas() {
     <PaginaCrud<Vacuna>
       titulo="Vacunas"
       singular="vacuna"
+      soloSuperUsuarioEdita
       api={vacunasApi}
       campoId="idVacuna"
       columnas={columnas}
       campos={[
         { nombre: 'nombre', etiqueta: 'Nombre', tipo: 'texto', requerido: true, maxLength: 100 },
-      ]}
-    />
-  )
-}
-
-function TabCategorias() {
-  const columnas = useMemo<ColumnDef<Categoria, unknown>[]>(
-    () => [
-      { accessorKey: 'idCategoria', header: 'ID', size: 60 },
-      { accessorKey: 'nombre', header: 'Nombre' },
-    ],
-    [],
-  )
-
-  return (
-    <PaginaCrud<Categoria>
-      titulo="Categorías de producto"
-      singular="categoría"
-      api={categoriasApi}
-      campoId="idCategoria"
-      multiEmpresa
-      columnas={columnas}
-      campos={[
         {
-          nombre: 'nombre',
-          etiqueta: 'Nombre',
-          tipo: 'texto',
-          requerido: true,
-          maxLength: 50,
-          formato: 'nombre',
+          nombre: 'intervaloMeses',
+          etiqueta: 'Refuerzo cada (meses)',
+          tipo: 'numero',
+          min: 1,
+          max: 60,
+          ayuda: 'Con este dato el sistema calcula la próxima dosis. Vacío = dosis única.',
         },
       ]}
     />
@@ -203,6 +191,7 @@ function TabIva() {
     <PaginaCrud<SriIva>
       titulo="Tarifas de IVA"
       singular="tarifa"
+      soloSuperUsuarioEdita
       descripcion="Códigos oficiales del SRI usados en la facturación"
       api={sriIvaApi}
       campoId="idIva"

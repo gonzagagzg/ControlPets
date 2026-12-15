@@ -67,6 +67,7 @@ export function PaginaProductos() {
     <PaginaCrud<Producto>
       titulo="Productos"
       singular="producto"
+      modulo="PRODUCTOS"
       descripcion="Medicamentos, insumos y servicios facturables"
       api={productosApi}
       campoId="idProducto"

@@ -1,5 +1,9 @@
 package com.itq.servlet;
 
+import jakarta.servlet.ServletException;
+
+import com.itq.security.Autorizacion;
+
 import com.itq.dto.ApiResponse;
 import com.itq.model.Raza;
 import com.itq.service.RazaService;
@@ -14,6 +18,29 @@ import java.sql.SQLException;
 public class RazaServlet extends HttpServlet {
     private final RazaService service = new RazaService();
 
+
+    /**
+     * Control de acceso previo a doGet/doPost/doPut/doDelete.
+     * Razas: lectura para todos, cambios solo SuperUsuario (dato común a todas las veterinarias).
+     */
+    @Override
+    protected void service(
+            HttpServletRequest req,
+            HttpServletResponse resp
+    ) throws ServletException, IOException {
+
+        try {
+
+            Autorizacion.exigirLecturaLibreEscrituraSuperUsuario(req);
+
+        } catch (SecurityException e) {
+
+            HttpUtil.error(resp, 403, e.getMessage());
+            return;
+        }
+
+        super.service(req, resp);
+    }
     @Override protected void doGet(HttpServletRequest req, HttpServletResponse resp) throws IOException {
         try {
             String raw = valorId(req);

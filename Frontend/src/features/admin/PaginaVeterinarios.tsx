@@ -38,6 +38,7 @@ export function PaginaVeterinarios() {
     <PaginaCrud<Veterinario>
       titulo="Veterinarios"
       singular="veterinario"
+      modulo="VETERINARIOS"
       descripcion="Profesionales que atienden las citas"
       api={veterinariosApi}
       campoId="idVeterinario"

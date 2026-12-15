@@ -16,6 +16,7 @@ import { PaginaProductos } from '@/features/productos/PaginaProductos'
 import { PaginaInventario } from '@/features/inventario/PaginaInventario'
 import { PaginaFacturas } from '@/features/facturacion/PaginaFacturas'
 import { PaginaCatalogos } from '@/features/catalogos/PaginaCatalogos'
+import { PaginaCategorias } from '@/features/catalogos/PaginaCategorias'
 import { PaginaUsuarios } from '@/features/admin/PaginaUsuarios'
 import { PaginaVeterinarios } from '@/features/admin/PaginaVeterinarios'
 import { PaginaAccesos } from '@/features/admin/PaginaAccesos'
@@ -72,6 +73,7 @@ export const router = createBrowserRouter([
       { path: 'inventario', element: <PaginaInventario /> },
       { path: 'facturas', element: <PaginaFacturas /> },
       { path: 'catalogos', element: <PaginaCatalogos /> },
+      { path: 'categorias', element: <PaginaCategorias /> },
       { path: 'usuarios', element: <PaginaUsuarios /> },
       { path: 'veterinarios', element: <PaginaVeterinarios /> },
       { path: 'accesos', element: <PaginaAccesos /> },

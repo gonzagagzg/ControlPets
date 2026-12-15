@@ -56,6 +56,8 @@ function claveDiaHora(iso: string | null | undefined): string | null {
 export function PaginaCitas() {
   const navigate = useNavigate()
   const idEmpresa = useSesion((s) => s.idEmpresa)
+  const idUsuarioSesion = useSesion((s) => s.idUsuario)
+  const esVeterinario = useSesion((s) => s.rol) === 'Veterinario'
 
   const [inicioSemana, setInicioSemana] = useState(() =>
     startOfWeek(new Date(), { weekStartsOn: 1 }),
@@ -87,6 +89,14 @@ export function PaginaCitas() {
     () => filtrarPorEmpresa(veterinarios.data, idEmpresa),
     [veterinarios.data, idEmpresa],
   )
+
+  // Un Veterinario solo agenda a su propio nombre (el backend lo impone igual).
+  const veterinarioPropio = useMemo(
+    () => veterinariosEmpresa.find((v) => v.idUsuario === idUsuarioSesion),
+    [veterinariosEmpresa, idUsuarioSesion],
+  )
+  const veterinariosParaAgendar =
+    esVeterinario && veterinarioPropio ? [veterinarioPropio] : veterinariosEmpresa
 
   const nombreVeterinario = (idVeterinario: string) => {
     const vet = veterinariosEmpresa.find((v) => v.idVeterinario === idVeterinario)
@@ -327,7 +337,12 @@ export function PaginaCitas() {
         {errorDuplicado && <MensajeError error={new Error(errorDuplicado)} />}
         <FormularioCrud<Cita>
           edicion={Boolean(citaEditada)}
-          valoresIniciales={citaEditada ?? { estado: 'Pendiente' }}
+          valoresIniciales={
+            citaEditada ?? {
+              estado: 'Pendiente',
+              idVeterinario: esVeterinario ? veterinarioPropio?.idVeterinario : undefined,
+            }
+          }
           enviando={crear.isPending || actualizar.isPending}
           error={crear.error ?? actualizar.error}
           onCancelar={() => setModalAbierto(false)}
@@ -366,7 +381,8 @@ export function PaginaCitas() {
               )
             } else {
               crear.mutate(
-                { ...datos, idEmpresa: idEmpresa ?? undefined } as Partial<Cita>,
+                // Toda cita nueva nace "Pendiente"; el estado se cambia al editarla.
+                { ...datos, estado: 'Pendiente', idEmpresa: idEmpresa ?? undefined } as Partial<Cita>,
                 { onSuccess: () => setModalAbierto(false) },
               )
             }
@@ -387,7 +403,7 @@ export function PaginaCitas() {
               etiqueta: 'Veterinario',
               tipo: 'select',
               requerido: true,
-              opciones: veterinariosEmpresa.map((v) => ({
+              opciones: veterinariosParaAgendar.map((v) => ({
                 valor: v.idVeterinario,
                 etiqueta: porUsuario.get(v.idUsuario)?.nombres ?? v.idVeterinario,
               })),
@@ -399,13 +415,18 @@ export function PaginaCitas() {
               requerido: true,
               minFecha: 'hoy',
             },
-            {
-              nombre: 'estado',
-              etiqueta: 'Estado',
-              tipo: 'select',
-              requerido: true,
-              opciones: ESTADOS_CITA.map((e) => ({ valor: e, etiqueta: e })),
-            },
+            // El estado solo se elige al editar: al crear siempre es "Pendiente".
+            ...(citaEditada
+              ? [
+                  {
+                    nombre: 'estado' as const,
+                    etiqueta: 'Estado',
+                    tipo: 'select' as const,
+                    requerido: true,
+                    opciones: ESTADOS_CITA.map((e) => ({ valor: e, etiqueta: e })),
+                  },
+                ]
+              : []),
           ]}
         />
       </Modal>

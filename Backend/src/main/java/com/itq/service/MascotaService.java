@@ -1,5 +1,7 @@
 package com.itq.service;
 
+
+import com.itq.validation.CampoValidator;
 import com.itq.dao.ClienteDAO;
 import com.itq.dao.MascotaDAO;
 import com.itq.model.Mascota;
@@ -222,8 +224,19 @@ public class MascotaService {
             );
         }
 
+        if (obj.getFechaNacimiento() != null &&
+                obj.getFechaNacimiento()
+                        .isBefore(LocalDate.now().minusYears(40))) {
+
+            throw new IllegalArgumentException(
+                    "La fecha de nacimiento no es válida (más de 40 años)"
+            );
+        }
+
         obj.setNombre(
-                obj.getNombre().trim()
+                CampoValidator.nombreMascota(
+                        obj.getNombre()
+                )
         );
     }
 
