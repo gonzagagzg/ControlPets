@@ -21,6 +21,7 @@ public class UsuarioDAO {
                 SELECT id_usuario, id_empresa, id_rol,
                        usuario, nombres, activo,
                        tipobloqueo, notificacion, correo,
+                       cedula, telefono, direccion,
                        estado_cuenta
                 FROM usuario
                 ORDER BY id_usuario
@@ -48,6 +49,7 @@ public class UsuarioDAO {
                 SELECT id_usuario, id_empresa, id_rol,
                        usuario, nombres, activo,
                        tipobloqueo, notificacion, correo,
+                       cedula, telefono, direccion,
                        estado_cuenta
                 FROM usuario
                 WHERE id_empresa = ?
@@ -81,6 +83,7 @@ public class UsuarioDAO {
                 SELECT id_usuario, id_empresa, id_rol,
                        usuario, nombres, activo,
                        tipobloqueo, notificacion, correo,
+                       cedula, telefono, direccion,
                        estado_cuenta
                 FROM usuario
                 WHERE id_usuario = ?
@@ -114,6 +117,7 @@ public class UsuarioDAO {
                 SELECT id_usuario, id_empresa, id_rol,
                        usuario, nombres, activo,
                        tipobloqueo, notificacion, correo,
+                       cedula, telefono, direccion,
                        estado_cuenta
                 FROM usuario
                 WHERE id_empresa = ?
@@ -151,6 +155,7 @@ public class UsuarioDAO {
                 SELECT id_usuario, id_empresa, id_rol,
                        usuario, nombres, activo,
                        tipobloqueo, notificacion, correo,
+                       cedula, telefono, direccion,
                        estado_cuenta
                 FROM usuario
                 WHERE id_usuario = ?
@@ -186,6 +191,7 @@ public class UsuarioDAO {
                 SELECT id_usuario, id_empresa, id_rol,
                        usuario, clave_hash, nombres, activo,
                        tipobloqueo, notificacion, correo,
+                       cedula, telefono, direccion,
                        estado_cuenta
                 FROM usuario
                 WHERE LOWER(usuario) = LOWER(?)
@@ -218,6 +224,7 @@ public class UsuarioDAO {
                 SELECT id_usuario, id_empresa, id_rol,
                        usuario, clave_hash, nombres, activo,
                        tipobloqueo, notificacion, correo,
+                       cedula, telefono, direccion,
                        estado_cuenta
                 FROM usuario
                 WHERE id_usuario = ?
@@ -254,6 +261,7 @@ public class UsuarioDAO {
                 SELECT id_usuario, id_empresa, id_rol,
                        usuario, nombres, activo,
                        tipobloqueo, notificacion, correo,
+                       cedula, telefono, direccion,
                        estado_cuenta
                 FROM usuario
                 WHERE LOWER(TRIM(correo)) = LOWER(TRIM(?))
@@ -364,9 +372,12 @@ public class UsuarioDAO {
                     activo,
                     tipobloqueo,
                     notificacion,
-                    correo
+                    correo,
+                    cedula,
+                    telefono,
+                    direccion
                 )
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 RETURNING id_usuario
                 """;
 
@@ -420,6 +431,21 @@ public class UsuarioDAO {
                     obj.getCorreo()
             );
 
+            ps.setString(
+                    10,
+                    obj.getCedula()
+            );
+
+            ps.setString(
+                    11,
+                    obj.getTelefono()
+            );
+
+            ps.setString(
+                    12,
+                    obj.getDireccion()
+            );
+
             try (ResultSet rs = ps.executeQuery()) {
 
                 if (!rs.next()) {
@@ -459,7 +485,10 @@ public class UsuarioDAO {
                     activo = ?,
                     tipobloqueo = ?,
                     notificacion = ?,
-                    correo = ?
+                    correo = ?,
+                    cedula = ?,
+                    telefono = ?,
+                    direccion = ?
                 WHERE id_usuario = ?
                 """;
 
@@ -513,8 +542,23 @@ public class UsuarioDAO {
                     obj.getCorreo()
             );
 
-            ps.setObject(
+            ps.setString(
                     10,
+                    obj.getCedula()
+            );
+
+            ps.setString(
+                    11,
+                    obj.getTelefono()
+            );
+
+            ps.setString(
+                    12,
+                    obj.getDireccion()
+            );
+
+            ps.setObject(
+                    13,
                     obj.getIdUsuario()
             );
 
@@ -536,7 +580,10 @@ public class UsuarioDAO {
                     activo = ?,
                     tipobloqueo = ?,
                     notificacion = ?,
-                    correo = ?
+                    correo = ?,
+                    cedula = ?,
+                    telefono = ?,
+                    direccion = ?
                 WHERE id_usuario = ?
                   AND id_empresa = ?
                 """;
@@ -586,13 +633,28 @@ public class UsuarioDAO {
                     obj.getCorreo()
             );
 
-            ps.setObject(
+            ps.setString(
                     9,
+                    obj.getCedula()
+            );
+
+            ps.setString(
+                    10,
+                    obj.getTelefono()
+            );
+
+            ps.setString(
+                    11,
+                    obj.getDireccion()
+            );
+
+            ps.setObject(
+                    12,
                     obj.getIdUsuario()
             );
 
             ps.setObject(
-                    10,
+                    13,
                     idEmpresa
             );
 
@@ -863,6 +925,10 @@ public class UsuarioDAO {
                 )
         );
 
+        obj.setCedula(rs.getString("cedula"));
+        obj.setTelefono(rs.getString("telefono"));
+        obj.setDireccion(rs.getString("direccion"));
+
         obj.setEstadoCuenta(
                 rs.getString(
                         "estado_cuenta"
@@ -893,5 +959,24 @@ public class UsuarioDAO {
         );
 
         return obj;
+    }
+
+    /** ¿Otra cuenta ya usa esta cédula? (se excluye el propio usuario al editar). */
+    public boolean existeCedula(String cedula, UUID idExcluir) throws SQLException {
+        String sql = """
+                SELECT 1 FROM usuario
+                WHERE cedula = ?
+                  AND (?::uuid IS NULL OR id_usuario <> ?::uuid)
+                LIMIT 1
+                """;
+        try (Connection cn = ConexionBD.obtenerConexion();
+             PreparedStatement ps = cn.prepareStatement(sql)) {
+            ps.setString(1, cedula);
+            ps.setObject(2, idExcluir, java.sql.Types.OTHER);
+            ps.setObject(3, idExcluir, java.sql.Types.OTHER);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next();
+            }
+        }
     }
 }

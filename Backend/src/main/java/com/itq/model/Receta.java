@@ -12,6 +12,11 @@ public class Receta {
     private String estado;
     private OffsetDateTime fechaDespacho;
     private UUID idUsuarioDespacho;
+    /* Datos de solo lectura (JOIN) para mostrar en Farmacia. */
+    private String mascota;
+    private String propietario;
+    private OffsetDateTime fechaConsulta;
+    private String veterinario;
 
     public Receta() {}
 
@@ -27,6 +32,14 @@ public class Receta {
     public void setFechaDespacho(OffsetDateTime fechaDespacho) { this.fechaDespacho = fechaDespacho; }
     public UUID getIdUsuarioDespacho() { return idUsuarioDespacho; }
     public void setIdUsuarioDespacho(UUID idUsuarioDespacho) { this.idUsuarioDespacho = idUsuarioDespacho; }
+    public String getMascota() { return mascota; }
+    public void setMascota(String mascota) { this.mascota = mascota; }
+    public String getPropietario() { return propietario; }
+    public void setPropietario(String propietario) { this.propietario = propietario; }
+    public OffsetDateTime getFechaConsulta() { return fechaConsulta; }
+    public void setFechaConsulta(OffsetDateTime fechaConsulta) { this.fechaConsulta = fechaConsulta; }
+    public String getVeterinario() { return veterinario; }
+    public void setVeterinario(String veterinario) { this.veterinario = veterinario; }
     public String getIndicacionesGenerales() { return indicacionesGenerales; }
     public void setIndicacionesGenerales(String indicacionesGenerales) { this.indicacionesGenerales = indicacionesGenerales; }
 }

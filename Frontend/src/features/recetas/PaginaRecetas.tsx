@@ -79,15 +79,22 @@ export function PaginaRecetas() {
       {
         id: 'fecha',
         header: 'Fecha',
-        accessorFn: (r) => formatearFechaHora(citaDeReceta(r)?.fechaHora),
+        accessorFn: (r) =>
+          formatearFechaHora(r.fechaConsulta ?? citaDeReceta(r)?.fechaHora ?? undefined),
       },
       {
         id: 'mascota',
         header: 'Mascota',
         accessorFn: (r) => {
+          if (r.mascota) return r.mascota
           const cita = citaDeReceta(r)
           return cita ? (porMascota.get(cita.idMascota)?.nombre ?? '—') : '—'
         },
+      },
+      {
+        id: 'propietario',
+        header: 'Propietario',
+        accessorFn: (r) => r.propietario ?? '—',
       },
       {
         id: 'medicamentos',
@@ -283,7 +290,10 @@ function ModalDespacho({
   return (
     <Modal
       abierto
-      titulo={pendiente && puedeDespachar ? 'Despachar receta' : 'Detalle de la receta'}
+      titulo={
+        (pendiente && puedeDespachar ? 'Despachar receta' : 'Detalle de la receta') +
+        (receta.mascota ? ` — ${receta.mascota}` : '')
+      }
       onCerrar={() => {
         despachar.reset()
         onCerrar()
@@ -291,6 +301,27 @@ function ModalDespacho({
       ancho="max-w-2xl"
     >
       <div className="space-y-3">
+        <div className="grid grid-cols-2 gap-x-4 gap-y-2 rounded-lg bg-slate-50 px-3.5 py-3 text-sm">
+          <div>
+            <p className="text-xs text-slate-500">Mascota</p>
+            <p className="font-medium text-slate-900">{receta.mascota ?? '—'}</p>
+          </div>
+          <div>
+            <p className="text-xs text-slate-500">Propietario</p>
+            <p className="font-medium text-slate-900">{receta.propietario ?? '—'}</p>
+          </div>
+          <div>
+            <p className="text-xs text-slate-500">Fecha de la consulta</p>
+            <p className="font-medium text-slate-900">
+              {formatearFechaHora(receta.fechaConsulta ?? undefined)}
+            </p>
+          </div>
+          <div>
+            <p className="text-xs text-slate-500">Recetado por</p>
+            <p className="font-medium text-slate-900">{receta.veterinario ?? '—'}</p>
+          </div>
+        </div>
+
         {lineas.length === 0 && (
           <p className="text-sm text-slate-500">La receta no tiene medicamentos.</p>
         )}

@@ -581,7 +581,7 @@ public class UsuarioService {
 
     private void validarBase(
             Usuario obj
-    ) {
+    ) throws SQLException {
 
         if (obj.getIdEmpresa() == null) {
 
@@ -633,6 +633,10 @@ public class UsuarioService {
                 CampoValidator.nombresPersona(
                         obj.getNombres()
                 )
+        );
+
+        validarDatosPersonales(
+                obj
         );
 
         /*
@@ -726,5 +730,64 @@ public class UsuarioService {
 
         return valor == null ||
                 valor.trim().isEmpty();
+    }
+
+    // =========================================================
+    // DATOS PERSONALES DEL EMPLEADO
+    // =========================================================
+
+    /**
+     * Cédula, teléfono y dirección del empleado.
+     * - Obligatorios al CREAR un usuario.
+     * - Al editar, las cuentas antiguas (creadas antes de pedir estos
+     *   datos) pueden seguir sin ellos; si se ingresan, se validan.
+     * - La cédula debe ser ecuatoriana válida y no repetirse en el sistema.
+     */
+    private void validarDatosPersonales(
+            Usuario obj
+    ) throws SQLException {
+
+        boolean creando =
+                obj.getIdUsuario() == null;
+
+        if (obj.getCedula() == null || obj.getCedula().isBlank()) {
+
+            if (creando) {
+                throw new IllegalArgumentException("La cédula es obligatoria");
+            }
+
+            obj.setCedula(null);
+
+        } else {
+
+            String cedula =
+                    CampoValidator.soloDigitos(obj.getCedula(), "La cédula");
+
+            if (!com.itq.validation.EcuadorValidator.cedulaValida(cedula)) {
+                throw new IllegalArgumentException("La cédula ecuatoriana no es válida");
+            }
+
+            if (dao.existeCedula(cedula, obj.getIdUsuario())) {
+                throw new IllegalArgumentException("Ya existe un usuario registrado con esta cédula");
+            }
+
+            obj.setCedula(cedula);
+        }
+
+        obj.setTelefono(
+                CampoValidator.telefonoOpcional(obj.getTelefono())
+        );
+
+        if (creando && obj.getTelefono() == null) {
+            throw new IllegalArgumentException("El teléfono es obligatorio");
+        }
+
+        obj.setDireccion(
+                CampoValidator.direccionOpcional(obj.getDireccion())
+        );
+
+        if (creando && obj.getDireccion() == null) {
+            throw new IllegalArgumentException("La dirección es obligatoria");
+        }
     }
 }

@@ -168,6 +168,8 @@ export type FormatoCampo =
   | 'correo'
   | 'correoVeterinaria'
   | 'decimal'
+  | 'cedula'
+  | 'direccion'
 
 export interface DefinicionFormato {
   /** Patrón que debe cumplir el valor al enviar. */
@@ -226,6 +228,21 @@ export const FORMATOS: Record<FormatoCampo, DefinicionFormato> = {
     patron: PATRON_CORREO_VETERINARIA,
     mensaje: 'Solo se permiten correos @gmail.com, @hotmail.com u @outlook.com',
     inputMode: 'email',
+  },
+  cedula: {
+    patron: /^\d{10}$/,
+    mensaje: 'La cédula debe tener 10 dígitos',
+    inputMode: 'numeric',
+    maxLength: 10,
+    minLength: 10,
+    filtrar: (valor: string) => limpiarDigitos(valor).slice(0, 10),
+  },
+  direccion: {
+    patron: PATRON_DIRECCION,
+    mensaje: "Solo letras, números, espacios y los signos # ° / . , ' - ( )",
+    minLength: MIN_LARGO_DIRECCION,
+    maxLength: MAX_LARGO_DIRECCION,
+    filtrar: limpiarDireccion,
   },
   decimal: {
     patron: /^\d+(\.\d{0,2})?$/,

@@ -250,6 +250,10 @@ export interface Usuario {
    * creó sin correo). Es independiente de `activo` (bloqueo administrativo).
    */
   estadoCuenta?: 'pendiente' | 'activo' | null
+  /** Datos personales del empleado (obligatorios al crear). */
+  cedula?: string | null
+  telefono?: string | null
+  direccion?: string | null
 }
 
 export interface Veterinario {
@@ -347,6 +351,11 @@ export interface Receta {
   estado: 'Pendiente' | 'Despachada'
   fechaDespacho: string | null
   idUsuarioDespacho: Uuid | null
+  /** Solo lectura (los envía el backend): a quién y cuándo se recetó. */
+  mascota?: string | null
+  propietario?: string | null
+  fechaConsulta?: IsoDateTime | null
+  veterinario?: string | null
 }
 
 export interface RecetaDetalle {

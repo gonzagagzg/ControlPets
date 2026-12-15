@@ -21,12 +21,12 @@ export function PaginaVeterinarios() {
       {
         id: 'nombre',
         header: 'Nombre',
-        accessorFn: (v) => porUsuario.get(v.idUsuario)?.nombres ?? '—',
+        accessorFn: (v) => v.nombres ?? porUsuario.get(v.idUsuario)?.nombres ?? '—',
       },
       {
         id: 'usuario',
         header: 'Usuario',
-        accessorFn: (v) => porUsuario.get(v.idUsuario)?.usuario ?? '—',
+        accessorFn: (v) => v.usuario ?? porUsuario.get(v.idUsuario)?.usuario ?? '—',
       },
       { accessorKey: 'codigoVeterinario', header: 'Código' },
       { accessorKey: 'especialidad', header: 'Especialidad' },

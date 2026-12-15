@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { addDays, format, isSameDay, parseISO, startOfDay, startOfWeek } from 'date-fns'
 import { es } from 'date-fns/locale'
@@ -110,10 +110,29 @@ export function PaginaCitas() {
   const veterinariosParaAgendar =
     esVeterinario && veterinarioPropio ? [veterinarioPropio] : veterinariosEmpresa
 
+  /**
+   * Nombre visible de un veterinario. El backend ya lo envía con cada
+   * veterinario (el rol Veterinario no puede consultar Usuarios), así que
+   * nunca se muestra el identificador interno.
+   */
+  const etiquetaVeterinario = (v: (typeof veterinariosEmpresa)[number]) => {
+    const nombre = v.nombres ?? porUsuario.get(v.idUsuario)?.nombres ?? v.codigoVeterinario ?? 'Veterinario'
+    return v.especialidad ? `${nombre} · ${v.especialidad}` : nombre
+  }
+
+  // El Veterinario ve por defecto su propia agenda (puede cambiar el filtro).
+  useEffect(() => {
+    if (esVeterinario && veterinarioPropio && filtroVeterinario === '') {
+      setFiltroVeterinario(veterinarioPropio.idVeterinario)
+    }
+    // Solo al cargar sus datos por primera vez.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [esVeterinario, veterinarioPropio?.idVeterinario])
+
   const nombreVeterinario = (idVeterinario: string) => {
     const vet = veterinariosEmpresa.find((v) => v.idVeterinario === idVeterinario)
     if (!vet) return '—'
-    return porUsuario.get(vet.idUsuario)?.nombres ?? vet.especialidad ?? '—'
+    return etiquetaVeterinario(vet)
   }
 
   const dias = useMemo(
@@ -223,7 +242,7 @@ export function PaginaCitas() {
             <option value="">Todos los veterinarios</option>
             {veterinariosEmpresa.map((v) => (
               <option key={v.idVeterinario} value={v.idVeterinario}>
-                {porUsuario.get(v.idUsuario)?.nombres ?? v.idVeterinario}
+                {etiquetaVeterinario(v)}
               </option>
             ))}
           </Select>
@@ -418,7 +437,7 @@ export function PaginaCitas() {
               requerido: true,
               opciones: veterinariosParaAgendar.map((v) => ({
                 valor: v.idVeterinario,
-                etiqueta: porUsuario.get(v.idUsuario)?.nombres ?? v.idVeterinario,
+                etiqueta: etiquetaVeterinario(v),
               })),
             },
             {
