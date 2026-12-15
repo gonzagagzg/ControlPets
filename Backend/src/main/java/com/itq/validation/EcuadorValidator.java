@@ -118,18 +118,11 @@ public final class EcuadorValidator {
         }
 
         /*
-         * Todo RUC debe terminar en
-         * establecimiento 001 o superior.
+         * El RUC ecuatoriano SIEMPRE termina en 001.
+         * 002, 003... son números de establecimiento que se usan
+         * en los comprobantes, pero no forman parte del RUC.
          */
-        String establecimiento =
-                ruc.substring(10, 13);
-
-        int numeroEstablecimiento =
-                Integer.parseInt(
-                        establecimiento
-                );
-
-        if (numeroEstablecimiento <= 0) {
+        if (!ruc.endsWith("001")) {
             return false;
         }
 

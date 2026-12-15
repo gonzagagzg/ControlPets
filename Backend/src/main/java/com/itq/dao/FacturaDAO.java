@@ -15,7 +15,7 @@ public class FacturaDAO {
     public List<Factura> listar() throws SQLException {
 
         String sql = """
-                SELECT id_factura, id_empresa, id_cliente,
+                SELECT id_factura, id_empresa, id_cliente, id_receta,
                        id_usuario, total, estado, fecha
                 FROM factura
                 ORDER BY fecha DESC
@@ -40,7 +40,7 @@ public class FacturaDAO {
             throws SQLException {
 
         String sql = """
-                SELECT id_factura, id_empresa, id_cliente,
+                SELECT id_factura, id_empresa, id_cliente, id_receta,
                        id_usuario, total, estado, fecha
                 FROM factura
                 WHERE id_empresa = ?
@@ -70,7 +70,7 @@ public class FacturaDAO {
             throws SQLException {
 
         String sql = """
-                SELECT id_factura, id_empresa, id_cliente,
+                SELECT id_factura, id_empresa, id_cliente, id_receta,
                        id_usuario, total, estado, fecha
                 FROM factura
                 WHERE id_factura = ?
@@ -97,7 +97,7 @@ public class FacturaDAO {
     ) throws SQLException {
 
         String sql = """
-                SELECT id_factura, id_empresa, id_cliente,
+                SELECT id_factura, id_empresa, id_cliente, id_receta,
                        id_usuario, total, estado, fecha
                 FROM factura
                 WHERE id_factura = ?
@@ -290,6 +290,10 @@ public class FacturaDAO {
 
         obj.setIdCliente(
                 rs.getObject("id_cliente", UUID.class)
+        );
+
+        obj.setIdReceta(
+                rs.getObject("id_receta", UUID.class)
         );
 
         obj.setIdUsuario(

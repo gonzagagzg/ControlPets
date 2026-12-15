@@ -37,8 +37,9 @@ export function rucEcuatorianoValido(valor: string): boolean {
   const provincia = Number(limpio.slice(0, 2))
   if (!((provincia >= 1 && provincia <= 24) || provincia === 30)) return false
 
-  const establecimiento = Number(limpio.slice(10, 13))
-  if (establecimiento <= 0) return false
+  // El RUC ecuatoriano siempre termina en 001 (002, 003… son establecimientos
+  // de los comprobantes, no parte del RUC). Igual que EcuadorValidator.rucValido.
+  if (!limpio.endsWith('001')) return false
 
   const tercerDigito = Number(limpio[2])
 

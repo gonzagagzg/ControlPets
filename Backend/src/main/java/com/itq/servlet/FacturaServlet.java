@@ -20,6 +20,10 @@ import java.util.UUID;
 @WebServlet("/api/facturas/*")
 public class FacturaServlet extends HttpServlet {
 
+    private final com.itq.service.RecetaPorFacturarService recetasPorFacturar =
+            new com.itq.service.RecetaPorFacturarService();
+
+
     private final FacturaService service =
             new FacturaService();
 
@@ -65,6 +69,41 @@ public class FacturaServlet extends HttpServlet {
                                 service.listar(
                                         idEmpresa,
                                         superUsuario
+                                )
+                        )
+                );
+
+                return;
+            }
+
+            // GET /api/facturas/recetas-por-facturar?idCliente=...
+            // Recetas despachadas en farmacia aún no cobradas.
+            if (raw.equalsIgnoreCase("recetas-por-facturar")) {
+
+                Autorizacion.exigir(
+                        req,
+                        "FACTURAS",
+                        "CREAR"
+                );
+
+                String parametroCliente =
+                        req.getParameter("idCliente");
+
+                if (parametroCliente == null || parametroCliente.isBlank()) {
+                    throw new IllegalArgumentException("El cliente es obligatorio");
+                }
+
+                UUID idCliente =
+                        UUID.fromString(parametroCliente);
+
+                HttpUtil.json(
+                        resp,
+                        200,
+                        ApiResponse.ok(
+                                "Recetas por facturar",
+                                recetasPorFacturar.listar(
+                                        idEmpresa,
+                                        idCliente
                                 )
                         )
                 );

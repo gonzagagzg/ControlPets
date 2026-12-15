@@ -10,6 +10,21 @@ public class FacturaEmitirRequest {
     private UUID idCliente;
     private List<FacturaDetalle> detalles;
 
+    /**
+     * Opcional: receta ya despachada en farmacia que se está cobrando.
+     * Sus medicamentos (hasta la cantidad entregada) NO vuelven a
+     * descontar stock, porque ya salieron con el despacho.
+     */
+    private UUID idReceta;
+
+    public UUID getIdReceta() {
+        return idReceta;
+    }
+
+    public void setIdReceta(UUID idReceta) {
+        this.idReceta = idReceta;
+    }
+
     public FacturaEmitirRequest() {
     }
 

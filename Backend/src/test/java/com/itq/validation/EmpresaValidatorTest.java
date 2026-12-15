@@ -33,6 +33,8 @@ class EmpresaValidatorTest {
             "17227a9592001",       // letra en medio
             "1722-759592-001",     // guiones
             "1722759592000",       // establecimiento 000
+            "1722759592002",       // termina en 002: el RUC siempre termina en 001
+            "1722759592003",       // termina en 003
             "9922759592001",       // provincia 99 inexistente
             "1722759591001",       // dígito verificador incorrecto
             "             "

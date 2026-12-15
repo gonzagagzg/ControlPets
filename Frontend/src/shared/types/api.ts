@@ -385,6 +385,16 @@ export interface Factura {
   total: number
   estado: EstadoFactura | string
   fecha: IsoDateTime
+  /** Receta despachada que se cobró con esta factura (si aplica). */
+  idReceta: Uuid | null
+}
+
+/** Receta despachada en farmacia pendiente de cobro (GET /api/facturas/recetas-por-facturar). */
+export interface RecetaPorFacturar {
+  idReceta: Uuid
+  fechaDespacho: IsoDateTime | null
+  mascota: string
+  lineas: { idProducto: Uuid; cantidad: number }[]
 }
 
 export interface FacturaDetalle {
@@ -400,6 +410,8 @@ export interface FacturaDetalle {
 /** Body de POST /api/facturas/emitir — emisión transaccional (cabecera + detalle). */
 export interface FacturaEmitirRequest {
   idCliente: Uuid
+  /** Receta despachada que se cobra: sus medicamentos no vuelven a descontar stock. */
+  idReceta?: Uuid
   detalles: Array<Pick<FacturaDetalle, 'idProducto' | 'idIva' | 'cantidad' | 'precioUnitario' | 'subtotal'>>
 }
 
