@@ -166,6 +166,7 @@ function TabVacunas() {
           tipo: 'numero',
           min: 1,
           max: 60,
+          formato: 'digitos',
           ayuda: 'Con este dato el sistema calcula la próxima dosis. Vacío = dosis única.',
         },
       ]}
@@ -204,6 +205,7 @@ function TabIva() {
           requerido: true,
           min: 0,
           max: 100,
+          formato: 'decimal',
         },
         { nombre: 'codigoSri', etiqueta: 'Código SRI', tipo: 'texto', maxLength: 10, formato: 'digitos' },
       ]}

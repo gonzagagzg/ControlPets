@@ -273,7 +273,8 @@ public class CitaService {
         )) {
 
             throw new IllegalArgumentException(
-                    "Ya existe una cita para este veterinario el mismo día a la misma hora"
+                    "El veterinario ya tiene una cita en ese horario (cada cita ocupa "
+                            + com.itq.dao.CitaDAO.DURACION_CITA_MINUTOS + " minutos). Elija otra hora"
             );
         }
     }

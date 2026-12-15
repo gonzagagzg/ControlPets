@@ -105,7 +105,14 @@ export function PaginaInventario() {
             requerido: true,
             opciones: TIPOS_MOVIMIENTO.map((t) => ({ valor: t, etiqueta: t })),
           },
-          { nombre: 'cantidad', etiqueta: 'Cantidad', tipo: 'numero', requerido: true, min: 1 },
+          {
+            nombre: 'cantidad',
+            etiqueta: 'Cantidad',
+            tipo: 'numero',
+            requerido: true,
+            min: 1,
+            formato: 'digitos',
+          },
           {
             nombre: 'fecha',
             etiqueta: 'Fecha y hora',

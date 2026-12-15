@@ -38,6 +38,18 @@ const TONO_ESTADO: Record<string, 'alerta' | 'exito' | 'peligro' | 'neutro'> = {
  * Sirve para comparar si dos citas coinciden en el mismo día y la misma hora
  * sin depender de offsets de zona horaria.
  */
+/** Minutos que ocupa cada cita (igual que CitaDAO.DURACION_CITA_MINUTOS). */
+const DURACION_CITA_MINUTOS = 30
+
+/** ¿Dos citas del mismo veterinario se solapan? Compara el instante real. */
+function chocan(a: string | null | undefined, b: string | null | undefined): boolean {
+  if (!a || !b) return false
+  const ta = new Date(a).getTime()
+  const tb = new Date(b).getTime()
+  if (Number.isNaN(ta) || Number.isNaN(tb)) return false
+  return Math.abs(ta - tb) < DURACION_CITA_MINUTOS * 60_000
+}
+
 function claveDiaHora(iso: string | null | undefined): string | null {
   if (!iso) return null
   const d = new Date(iso)
@@ -363,12 +375,13 @@ export function PaginaCitas() {
               // Al editar se ignora la propia cita que se está modificando.
               if (citaEditada && c.idCita === citaEditada.idCita) return false
               if (c.idVeterinario !== idVeterinario) return false
-              return claveDiaHora(c.fechaHora) === claveNueva
+              if (c.estado === 'Cancelada') return false
+              return chocan(c.fechaHora, fechaHora)
             })
 
             if (duplicada) {
               setErrorDuplicado(
-                'Ya existe una cita para este veterinario el mismo día a la misma hora. Elija otro horario.',
+                `El veterinario ya tiene una cita en ese horario (cada cita ocupa ${DURACION_CITA_MINUTOS} minutos). Elija otra hora.`,
               )
               return
             }

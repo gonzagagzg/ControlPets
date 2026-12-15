@@ -90,6 +90,10 @@ export function PaginaProductos() {
           requerido: true,
           opcionesNumericas: true,
           opciones: categoriasEmpresa.map((c) => ({ valor: c.idCategoria, etiqueta: c.nombre })),
+          ayuda:
+            categoriasEmpresa.length === 0
+              ? 'No hay categorías: créelas primero en Comercial → Categorías de productos'
+              : undefined,
         },
         {
           nombre: 'idIva',
@@ -107,7 +111,9 @@ export function PaginaProductos() {
           etiqueta: 'Precio unitario',
           tipo: 'decimal',
           requerido: true,
-          min: 0,
+          min: 0.01,
+          // Bloquea el signo "-" y letras mientras se escribe.
+          formato: 'decimal',
         },
         {
           nombre: 'stockActual',
@@ -115,9 +121,17 @@ export function PaginaProductos() {
           tipo: 'numero',
           requerido: true,
           min: 0,
+          formato: 'digitos',
           ayuda: 'Los movimientos de inventario lo ajustan después',
         },
-        { nombre: 'stockMinimo', etiqueta: 'Stock mínimo', tipo: 'numero', requerido: true, min: 0 },
+        {
+          nombre: 'stockMinimo',
+          etiqueta: 'Stock mínimo',
+          tipo: 'numero',
+          requerido: true,
+          min: 0,
+          formato: 'digitos',
+        },
         { nombre: 'fechaCaducidad', etiqueta: 'Fecha de caducidad', tipo: 'fecha', minFecha: 'manana' },
       ]}
     />
