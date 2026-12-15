@@ -37,7 +37,7 @@ import {
 } from './usuarioComponentes'
 import {
   MAX_DIGITOS_TELEFONO,
-  MIN_DIGITOS_TELEFONO,
+  mensajeErrorTelefono,
   PATRON_CORREO_VETERINARIA,
   errorDireccion,
   errorRazonSocial,
@@ -268,12 +268,12 @@ function ModalNuevaEmpresa({ abierto, onCerrar }: { abierto: boolean; onCerrar: 
 
   const correoInvalido = correo.length > 0 && !correoVeterinariaValido(correo)
   const errorCorreo = correoInvalido
-    ? 'Solo se permiten correos con dominio @gmail.com o @outlook.com'
+    ? 'Solo se permiten correos con dominio @gmail.com, @hotmail.com u @outlook.com'
     : undefined
 
-  const telefonoCorto = telefono.length > 0 && telefono.length < MIN_DIGITOS_TELEFONO
+  const telefonoCorto = Boolean(mensajeErrorTelefono(telefono))
   const errorTelefono = telefonoCorto
-    ? `El teléfono debe tener entre ${MIN_DIGITOS_TELEFONO} y ${MAX_DIGITOS_TELEFONO} dígitos`
+    ? mensajeErrorTelefono(telefono)
     : undefined
 
   function enviar(e: FormEvent) {
@@ -367,7 +367,7 @@ function ModalNuevaEmpresa({ abierto, onCerrar }: { abierto: boolean; onCerrar: 
           <Campo
             etiqueta="Correo"
             requerido
-            ayuda="Solo se permiten correos @gmail.com o @outlook.com"
+            ayuda="Solo se permiten correos @gmail.com, @hotmail.com u @outlook.com"
             error={errorCorreo}
           >
             <Input
@@ -385,7 +385,7 @@ function ModalNuevaEmpresa({ abierto, onCerrar }: { abierto: boolean; onCerrar: 
           </p>
           <Campo
             etiqueta="Teléfono"
-            ayuda={`Hasta ${MAX_DIGITOS_TELEFONO} dígitos, sin letras ni símbolos`}
+            ayuda={`${MAX_DIGITOS_TELEFONO} dígitos, empieza por 0 (ej. 0991234567)`}
             error={errorTelefono}
           >
             <Input
@@ -533,12 +533,12 @@ function ModalEditarEmpresa({
 
   const correoInvalido = correo.length > 0 && !correoVeterinariaValido(correo)
   const errorCorreo = correoInvalido
-    ? 'Solo se permiten correos con dominio @gmail.com o @outlook.com'
+    ? 'Solo se permiten correos con dominio @gmail.com, @hotmail.com u @outlook.com'
     : undefined
 
-  const telefonoCorto = telefono.length > 0 && telefono.length < MIN_DIGITOS_TELEFONO
+  const telefonoCorto = Boolean(mensajeErrorTelefono(telefono))
   const errorTelefono = telefonoCorto
-    ? `El teléfono debe tener entre ${MIN_DIGITOS_TELEFONO} y ${MAX_DIGITOS_TELEFONO} dígitos`
+    ? mensajeErrorTelefono(telefono)
     : undefined
 
   function enviar(e: FormEvent) {
@@ -611,7 +611,7 @@ function ModalEditarEmpresa({
         </Campo>
         <Campo
           etiqueta="Correo"
-          ayuda="Solo se permiten correos @gmail.com o @outlook.com"
+          ayuda="Solo se permiten correos @gmail.com, @hotmail.com u @outlook.com"
           error={errorCorreo}
         >
           <Input
@@ -624,7 +624,7 @@ function ModalEditarEmpresa({
         </Campo>
         <Campo
           etiqueta="Teléfono"
-          ayuda={`Hasta ${MAX_DIGITOS_TELEFONO} dígitos, sin letras ni símbolos`}
+          ayuda={`${MAX_DIGITOS_TELEFONO} dígitos, empieza por 0 (ej. 0991234567)`}
           error={errorTelefono}
         >
           <Input

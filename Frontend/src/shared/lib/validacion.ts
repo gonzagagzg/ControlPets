@@ -36,11 +36,20 @@ export const PATRON_DIGITOS = /^\d+$/
 export const PATRON_CORREO = /^[A-Za-z0-9+_.-]+@[A-Za-z0-9.-]+$/
 
 /** Dominios admitidos al registrar veterinarias. */
-export const PATRON_CORREO_VETERINARIA = /^[A-Za-z0-9+_.-]+@(gmail\.com|outlook\.com)$/
+export const PATRON_CORREO_VETERINARIA = /^[A-Za-z0-9+_.-]+@(gmail\.com|hotmail\.com|outlook\.com)$/
 
 /** Ecuador: los teléfonos móviles tienen 10 dígitos; los fijos, 9. */
 export const MAX_DIGITOS_TELEFONO = 10
-export const MIN_DIGITOS_TELEFONO = 7
+export const MIN_DIGITOS_TELEFONO = 10
+
+/** Ecuador: 10 dígitos empezando por 0 (igual que EmpresaValidator.telefono). */
+export const PATRON_TELEFONO = /^0\d{9}$/
+
+/** Mensaje de error del teléfono, o undefined si es válido (vacío = opcional). */
+export function mensajeErrorTelefono(valor: string): string | undefined {
+  if (!valor) return undefined
+  return PATRON_TELEFONO.test(valor) ? undefined : 'El teléfono debe tener 10 dígitos y empezar por 0'
+}
 
 /* --------------------------------------------------------- Limpiadores */
 
@@ -201,8 +210,8 @@ export const FORMATOS: Record<FormatoCampo, DefinicionFormato> = {
     filtrar: limpiarDigitos,
   },
   telefono: {
-    patron: PATRON_DIGITOS,
-    mensaje: 'El teléfono solo admite números',
+    patron: PATRON_TELEFONO,
+    mensaje: 'El teléfono debe tener 10 dígitos y empezar por 0',
     inputMode: 'tel',
     maxLength: MAX_DIGITOS_TELEFONO,
     minLength: MIN_DIGITOS_TELEFONO,
@@ -215,7 +224,7 @@ export const FORMATOS: Record<FormatoCampo, DefinicionFormato> = {
   },
   correoVeterinaria: {
     patron: PATRON_CORREO_VETERINARIA,
-    mensaje: 'Solo se permiten correos @gmail.com o @outlook.com',
+    mensaje: 'Solo se permiten correos @gmail.com, @hotmail.com u @outlook.com',
     inputMode: 'email',
   },
   decimal: {

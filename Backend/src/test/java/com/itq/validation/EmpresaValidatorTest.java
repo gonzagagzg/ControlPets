@@ -121,6 +121,7 @@ class EmpresaValidatorTest {
     void correoValidoSeNormalizaEnMinusculas() {
         assertEquals("david1ponluisa@gmail.com", EmpresaValidator.correo(" David1Ponluisa@Gmail.com "));
         assertEquals("vet.norte@outlook.com", EmpresaValidator.correo("vet.norte@outlook.com"));
+        assertEquals("vet.sur@hotmail.com", EmpresaValidator.correo("Vet.Sur@Hotmail.com"));
     }
 
     @Test
@@ -133,6 +134,8 @@ class EmpresaValidatorTest {
     @ValueSource(strings = {
             "vet@yahoo.com",         // dominio no permitido (antes el backend lo aceptaba)
             "vet@gmail.co",
+            "prueba@prueba.com",     // caso reportado
+            "prueba@prueba.com.ec",  // caso reportado
             "vetgmail.com",
             "vet@@gmail.com",
             "vet..norte@gmail.com",
@@ -149,13 +152,17 @@ class EmpresaValidatorTest {
     @Test
     void telefonoValido() {
         assertEquals("0969312372", EmpresaValidator.telefono("0969312372"));
-        assertEquals("022345678", EmpresaValidator.telefono("022345678"));
+        assertEquals("0223456789", EmpresaValidator.telefono("0223456789"));
         assertNull(EmpresaValidator.telefono(""));
     }
 
     @ParameterizedTest(name = "Teléfono inválido: \"{0}\"")
     @ValueSource(strings = {
             "123456",                // 6 dígitos
+            "0995334",               // 7 dígitos (caso reportado)
+            "09561115",              // 8 dígitos (caso reportado)
+            "022345678",             // 9 dígitos
+            "9969312372",            // no empieza por 0
             "09693123721",           // 11 dígitos (antes se aceptaba hasta 15)
             "096931237a",            // letra (antes se borraba en silencio)
             "abc0969312372",

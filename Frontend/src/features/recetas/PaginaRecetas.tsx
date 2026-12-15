@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import type { ColumnDef } from '@tanstack/react-table'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { PackageCheck } from 'lucide-react'
+import { CalendarDays, Info, PackageCheck } from 'lucide-react'
 import {
   citasApi,
   historialesApi,
@@ -34,6 +34,7 @@ export function PaginaRecetas() {
   const navigate = useNavigate()
   const permisos = usePermisos()
   const puedeDespachar = permisos.puede('RECETAS', 'DESPACHAR')
+  const puedeRecetar = permisos.puede('RECETAS', 'CREAR')
 
   const recetas = recetasApi.useLista()
   const detalles = recetaDetallesApi.useLista()
@@ -179,6 +180,23 @@ export function PaginaRecetas() {
             : 'Prescripciones emitidas desde las consultas clínicas'
         }
       />
+
+      {puedeRecetar && (
+        <div className="mb-4 flex flex-col gap-3 rounded-lg border border-acento-200 bg-acento-50 p-3 text-sm text-acento-800 sm:flex-row sm:items-center sm:justify-between">
+          <p className="flex gap-2">
+            <Info className="mt-0.5 h-4 w-4 shrink-0" />
+            <span>
+              Para <strong>emitir una receta</strong>: en la <strong>Agenda</strong>, pulse{' '}
+              <strong>Atender</strong> en la cita, registre la consulta y use{' '}
+              <strong>Emitir receta</strong>.
+            </span>
+          </p>
+          <Boton variante="secundario" onClick={() => navigate('/app/citas')}>
+            <CalendarDays className="h-4 w-4" />
+            Ir a la agenda
+          </Boton>
+        </div>
+      )}
 
       {recetas.isError && (
         <div className="mb-4">

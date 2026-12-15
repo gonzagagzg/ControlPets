@@ -44,7 +44,12 @@ public final class CampoValidator {
         return EmpresaValidator.direccion(valor);
     }
 
-    /** Teléfono opcional: 7 a 10 dígitos. */
+    /** Correo opcional: solo @gmail.com, @hotmail.com u @outlook.com. */
+    public static String correoOpcional(String valor) {
+        return EmpresaValidator.correo(valor);
+    }
+
+    /** Teléfono opcional: 10 dígitos empezando por 0. */
     public static String telefonoOpcional(String valor) {
         return EmpresaValidator.telefono(valor);
     }

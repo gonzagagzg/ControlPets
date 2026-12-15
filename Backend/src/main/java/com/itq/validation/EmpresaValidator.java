@@ -137,13 +137,13 @@ public final class EmpresaValidator {
     }
 
     // =========================================================
-    // CORREO (solo @gmail.com o @outlook.com) - opcional
+    // CORREO (solo @gmail.com, @hotmail.com u @outlook.com) - opcional
     // =========================================================
 
     public static final int MAX_CORREO = 100;
 
     private static final Pattern PATRON_CORREO_VETERINARIA =
-            Pattern.compile("^[a-z0-9+_.-]+@(gmail\\.com|outlook\\.com)$");
+            Pattern.compile("^[a-z0-9+_.-]+@(gmail\\.com|hotmail\\.com|outlook\\.com)$");
 
     /** Devuelve null si viene vacío. */
     public static String correo(String valor) {
@@ -160,7 +160,7 @@ public final class EmpresaValidator {
                 || correo.contains("..")
                 || correo.contains(".@")) {
             throw new IllegalArgumentException(
-                    "El correo debe ser una dirección válida @gmail.com o @outlook.com"
+                    "El correo debe ser una dirección válida @gmail.com, @hotmail.com u @outlook.com"
             );
         }
 
@@ -168,14 +168,15 @@ public final class EmpresaValidator {
     }
 
     // =========================================================
-    // TELÉFONO (7 a 10 dígitos) - opcional
+    // TELÉFONO (10 dígitos, empieza por 0) - opcional
     // =========================================================
 
-    public static final int MIN_TELEFONO = 7;
+    public static final int MIN_TELEFONO = 10;
     public static final int MAX_TELEFONO = 10;
 
+    /** Ecuador: 10 dígitos empezando por 0 (celular 09…, fijo con código 02…, 04…). */
     private static final Pattern PATRON_TELEFONO =
-            Pattern.compile("^\\d{" + MIN_TELEFONO + "," + MAX_TELEFONO + "}$");
+            Pattern.compile("^0\\d{9}$");
 
     /** Devuelve null si viene vacío. */
     public static String telefono(String valor) {
@@ -188,8 +189,8 @@ public final class EmpresaValidator {
 
         if (!PATRON_TELEFONO.matcher(telefono).matches()) {
             throw new IllegalArgumentException(
-                    "El teléfono debe tener entre " + MIN_TELEFONO + " y "
-                            + MAX_TELEFONO + " dígitos, sin letras ni símbolos"
+                    "El teléfono debe tener exactamente " + MAX_TELEFONO
+                            + " dígitos y empezar por 0, sin letras ni símbolos"
             );
         }
 

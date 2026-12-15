@@ -19,8 +19,8 @@ import { useClientesPaginado } from './api'
 import { cedulaEcuatorianaValida, rucEcuatorianoValido } from '@/shared/lib/sri'
 import {
   MAX_DIGITOS_TELEFONO,
-  MIN_DIGITOS_TELEFONO,
-  PATRON_CORREO,
+  mensajeErrorTelefono,
+  PATRON_CORREO_VETERINARIA,
   PATRON_NOMBRE,
   errorDireccion,
   limpiarDigitos,
@@ -30,6 +30,7 @@ import {
 } from '@/shared/lib/validacion'
 import { esSuperUsuario, useSesion } from '@/shared/session/sesion'
 import type { Cliente, TipoDocumento } from '@/shared/types/api'
+import { usePermisos } from '@/shared/session/permisos'
 
 const TAMANIO_PAGINA = 20
 
@@ -43,6 +44,12 @@ const TAMANIO_PAGINA = 20
  * 10 dígitos) que el backend aplica en ClienteService.validar().
  */
 export function PaginaClientes() {
+  // El Veterinario solo consulta clientes; crear/editar/eliminar según permisos.
+  const permisos = usePermisos()
+  const puedeCrear = permisos.puede('CLIENTES', 'CREAR')
+  const puedeEditar = permisos.puede('CLIENTES', 'EDITAR')
+  const puedeEliminar = permisos.puede('CLIENTES', 'ELIMINAR')
+
   const [pagina, setPagina] = useState(0)
   const paginaResp = useClientesPaginado(pagina, TAMANIO_PAGINA)
   const mascotas = mascotasApi.useLista()
@@ -89,7 +96,7 @@ export function PaginaClientes() {
             <Badge>Sin mascotas</Badge>
           ) : (
             <Link
-              to={`/mascotas?cliente=${row.original.idCliente}`}
+              to={`/app/mascotas?cliente=${row.original.idCliente}`}
               className="text-acento-600 hover:text-acento-700 hover:underline"
             >
               {total}
@@ -103,6 +110,7 @@ export function PaginaClientes() {
         header: '',
         cell: ({ row }) => (
           <div className="flex justify-end gap-1">
+            {puedeEditar && (
             <button
               onClick={() => {
                 setRegistroEditado(row.original)
@@ -113,6 +121,8 @@ export function PaginaClientes() {
             >
               <Pencil className="h-4 w-4" />
             </button>
+            )}
+            {puedeEliminar && (
             <button
               onClick={() => setRegistroAEliminar(row.original)}
               className="rounded-lg p-1.5 text-slate-500 hover:bg-red-50 hover:text-red-600"
@@ -120,11 +130,12 @@ export function PaginaClientes() {
             >
               <Trash2 className="h-4 w-4" />
             </button>
+            )}
           </div>
         ),
       },
     ],
-    [mascotasPorCliente],
+    [mascotasPorCliente, puedeEditar, puedeEliminar],
   )
 
   const tabla = useReactTable({
@@ -144,10 +155,12 @@ export function PaginaClientes() {
         titulo="Clientes"
         descripcion="Propietarios registrados en la clínica"
         acciones={
-          <Boton onClick={abrirCreacion}>
-            <Plus className="h-4 w-4" />
-            Nuevo
-          </Boton>
+          puedeCrear ? (
+            <Boton onClick={abrirCreacion}>
+              <Plus className="h-4 w-4" />
+              Nuevo
+            </Boton>
+          ) : undefined
         }
       />
 
@@ -338,12 +351,16 @@ function ModalCliente({
     ? 'Los nombres solo pueden contener letras y espacios'
     : undefined
 
-  const correoInvalido = correo.length > 0 && !PATRON_CORREO.test(correo.trim())
-  const errorCorreo = correoInvalido ? 'Ingresa un correo electrónico válido' : undefined
+  // Igual que en Veterinarias: solo @gmail.com, @hotmail.com u @outlook.com.
+  const correoInvalido =
+    correo.length > 0 && !PATRON_CORREO_VETERINARIA.test(correo.trim().toLowerCase())
+  const errorCorreo = correoInvalido
+    ? 'Solo se permiten correos @gmail.com, @hotmail.com u @outlook.com'
+    : undefined
 
-  const telefonoCorto = telefono.length > 0 && telefono.length < MIN_DIGITOS_TELEFONO
+  const telefonoCorto = Boolean(mensajeErrorTelefono(telefono))
   const errorTelefono = telefonoCorto
-    ? `El teléfono debe tener entre ${MIN_DIGITOS_TELEFONO} y ${MAX_DIGITOS_TELEFONO} dígitos`
+    ? mensajeErrorTelefono(telefono)
     : undefined
 
   function enviar(e: FormEvent) {
@@ -465,13 +482,13 @@ function ModalCliente({
             value={correo}
             onChange={(e) => setCorreo(e.target.value)}
             maxLength={100}
-            placeholder="correo@ejemplo.com"
+            placeholder="correo@gmail.com"
           />
         </Campo>
 
         <Campo
           etiqueta="Teléfono"
-          ayuda={`Hasta ${MAX_DIGITOS_TELEFONO} dígitos, sin letras ni símbolos`}
+          ayuda={`${MAX_DIGITOS_TELEFONO} dígitos, empieza por 0 (ej. 0991234567)`}
           error={errorTelefono}
         >
           <Input

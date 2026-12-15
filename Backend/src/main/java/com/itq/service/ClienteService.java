@@ -171,6 +171,8 @@ public class ClienteService {
 
         validar(obj);
 
+        verificarRucEnSri(obj, null);
+
         return dao.insertar(
                 obj
         );
@@ -218,6 +220,13 @@ public class ClienteService {
         );
 
         validar(obj);
+
+        verificarRucEnSri(
+                obj,
+                dao.buscarPorId(obj.getIdCliente())
+                        .map(Cliente::getIdentificacion)
+                        .orElse(null)
+        );
 
         return dao.actualizarPorEmpresa(
                 obj,
@@ -416,34 +425,18 @@ public class ClienteService {
         // CORREO
         // -----------------------------------------------------
 
-        if (!vacio(
-                obj.getCorreo()
-        )) {
-
-            String correo =
-                    obj.getCorreo()
-                            .trim()
-                            .toLowerCase();
-
-            if (!PATRON_CORREO
-                    .matcher(correo)
-                    .matches()) {
-
-                throw new IllegalArgumentException(
-                        "El correo electrónico no es válido"
-                );
-            }
-
-            obj.setCorreo(
-                    correo
-            );
-        }
+        // Opcional: solo @gmail.com, @hotmail.com u @outlook.com.
+        obj.setCorreo(
+                CampoValidator.correoOpcional(
+                        obj.getCorreo()
+                )
+        );
 
         // -----------------------------------------------------
         // TELÉFONO
         // -----------------------------------------------------
 
-        // Opcional: 7 a 10 dígitos, sin letras ni símbolos.
+        // Opcional: 10 dígitos empezando por 0, sin letras ni símbolos.
         obj.setTelefono(
                 CampoValidator.telefonoOpcional(
                         obj.getTelefono()
@@ -508,5 +501,48 @@ public class ClienteService {
 
         return valor == null ||
                 valor.trim().isEmpty();
+    }
+
+    // =========================================================
+    // RUC: EXISTENCIA EN EL SRI
+    // =========================================================
+
+    private final RucSriService rucSriService =
+            new RucSriService();
+
+    /**
+     * Si el cliente se identifica con RUC, se comprueba en el SRI que exista
+     * (igual que al registrar una veterinaria). Solo al crear o cuando el
+     * RUC cambia, para no consultar al SRI en cada edición.
+     */
+    private void verificarRucEnSri(
+            Cliente obj,
+            String identificacionAnterior
+    ) {
+
+        if (obj.getTipoDocumento() == null
+                || !"RUC".equalsIgnoreCase(obj.getTipoDocumento().trim())) {
+            return;
+        }
+
+        if (obj.getIdentificacion().equals(identificacionAnterior)) {
+            return;
+        }
+
+        boolean existe;
+
+        try {
+            existe = rucSriService.existeEnSri(obj.getIdentificacion());
+        } catch (IllegalStateException e) {
+            throw new IllegalArgumentException(
+                    "No fue posible verificar el RUC en el SRI en este momento. Intente nuevamente"
+            );
+        }
+
+        if (!existe) {
+            throw new IllegalArgumentException(
+                    "El RUC no consta registrado en el SRI"
+            );
+        }
     }
 }

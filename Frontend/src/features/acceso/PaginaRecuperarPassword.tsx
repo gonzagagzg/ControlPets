@@ -30,7 +30,7 @@ export function PaginaRecuperarPassword() {
     correoLimpio.length > 0 && !correoValido
 
   const errorCorreo = correoInvalido
-    ? 'Solo se permiten correos con dominio @gmail.com o @outlook.com'
+    ? 'Solo se permiten correos con dominio @gmail.com, @hotmail.com u @outlook.com'
     : undefined
 
   function enviar(e: FormEvent) {
@@ -74,7 +74,7 @@ export function PaginaRecuperarPassword() {
             <Campo
               etiqueta="Correo"
               requerido
-              ayuda="Solo se permiten correos @gmail.com o @outlook.com"
+              ayuda="Solo se permiten correos @gmail.com, @hotmail.com u @outlook.com"
               error={errorCorreo}
             >
               <Input

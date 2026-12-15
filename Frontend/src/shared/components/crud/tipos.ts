@@ -101,4 +101,6 @@ export interface ConfiguracionCrud<T> {
    * Si no se indica, se usa femenino cuando el singular termina en "a".
    */
   genero?: 'f' | 'm'
+  /** Filtro adicional sobre los registros listados (p. ej. mascotas de un cliente). */
+  filtro?: (registro: T) => boolean
 }

@@ -34,13 +34,11 @@ public class UsuarioService {
      * Roles que un usuario local puede asignar
      * a empleados de su propia veterinaria.
      *
-     * 3 = Veterinario
-     * 4 = Recepcionista
-     * 5 = Asistente Clínico
-     * 9 = Farmacéutico
+     * Se comparan por NOMBRE: los id_rol cambian según el orden en que
+     * se cargó cada base (p. ej. Farmacéutico es 7 en una y 9 en otra).
      */
-    private static final Set<Integer> ROLES_EMPLEADOS =
-            Set.of(3, 4, 5, 9);
+    private static final Set<String> ROLES_EMPLEADOS =
+            Set.of("Veterinario", "Recepcionista", "Asistente Clínico", "Farmacéutico");
 
     /*
      * Tipos válidos de bloqueo de usuario.
@@ -679,7 +677,7 @@ public class UsuarioService {
 
     private void validarRolEmpleado(
             Integer idRol
-    ) {
+    ) throws SQLException {
 
         if (idRol == null) {
 
@@ -688,9 +686,13 @@ public class UsuarioService {
             );
         }
 
-        if (!ROLES_EMPLEADOS.contains(
-                idRol
-        )) {
+        String nombreRol =
+                rolDao.buscarPorId(idRol)
+                        .map(r -> r.getNombre())
+                        .orElse(null);
+
+        if (nombreRol == null
+                || !ROLES_EMPLEADOS.contains(nombreRol)) {
 
             throw new SecurityException(
                     "No tiene autorización para asignar este rol"
