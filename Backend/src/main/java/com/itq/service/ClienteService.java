@@ -50,6 +50,45 @@ public class ClienteService {
     // LISTADO PAGINADO
     // =========================================================
 
+    /**
+     * Búsqueda por nombre, cédula/RUC, correo o teléfono (sin distinguir
+     * mayúsculas). Si el texto está vacío se comporta como el listado normal.
+     */
+    public PaginaResponse<Cliente> listarPaginado(
+            UUID idEmpresa,
+            boolean superUsuario,
+            int pagina,
+            int tamanio,
+            String buscar
+    ) throws SQLException {
+
+        if (buscar == null || buscar.isBlank()) {
+            return listarPaginado(idEmpresa, superUsuario, pagina, tamanio);
+        }
+
+        validarPaginacion(pagina, tamanio);
+
+        String texto = buscar.trim();
+
+        if (texto.length() > 100) {
+            throw new IllegalArgumentException("El texto de búsqueda es demasiado largo");
+        }
+
+        UUID empresa = null;
+
+        if (!superUsuario) {
+            validarEmpresaSesion(idEmpresa);
+            empresa = idEmpresa;
+        }
+
+        return new PaginaResponse<>(
+                dao.buscarPaginado(empresa, texto, tamanio, pagina * tamanio),
+                dao.contarBusqueda(empresa, texto),
+                pagina,
+                tamanio
+        );
+    }
+
     public PaginaResponse<Cliente> listarPaginado(
             UUID idEmpresa,
             boolean superUsuario,

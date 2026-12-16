@@ -89,6 +89,7 @@ export function PaginaInventario() {
         campos={[
           {
             nombre: 'idProducto',
+            buscable: true,
             etiqueta: 'Producto',
             tipo: 'select',
             requerido: true,

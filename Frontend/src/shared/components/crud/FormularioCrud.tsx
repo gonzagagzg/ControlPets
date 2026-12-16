@@ -1,6 +1,15 @@
 import { forwardRef, useEffect, useMemo } from 'react'
 import { Controller, useForm } from 'react-hook-form'
-import { Boton, Campo, Input, InputContrasena, MensajeError, Select, TextArea } from '../ui'
+import {
+  Boton,
+  Campo,
+  Input,
+  InputContrasena,
+  MensajeError,
+  Select,
+  SelectBuscable,
+  TextArea,
+} from '../ui'
 import {
   aInputDateTime,
   desdeInputDateTime,
@@ -11,6 +20,9 @@ import { FORMATOS, limpiarDecimal } from '@/shared/lib/validacion'
 import type { CampoFormulario, TipoCampo } from './tipos'
 
 /** Convierte el valor del registro al formato que espera el input del campo. */
+/** A partir de cuántas opciones un select muestra buscador automáticamente. */
+const UMBRAL_BUSCADOR = 8
+
 function aValorInput(tipo: TipoCampo, bruto: unknown): unknown {
   if (tipo === 'fechaHora') return aInputDateTime(bruto as string)
 
@@ -295,8 +307,13 @@ export function FormularioCrud<T extends object>({
 
           // Los campos decimales usan un input controlado (`Controller`), así que
           // no se registran como no controlados para no duplicar el registro.
+          // Listas largas (o marcadas `buscable`) usan el selector con buscador.
+          const conBuscador =
+            campo.tipo === 'select' &&
+            (campo.buscable || (campo.opciones?.length ?? 0) > UMBRAL_BUSCADOR)
+
           const registro =
-            campo.tipo === 'decimal'
+            campo.tipo === 'decimal' || conBuscador
               ? null
               : campo.tipo === 'booleano'
                 ? register(campo.nombre)
@@ -322,7 +339,23 @@ export function FormularioCrud<T extends object>({
                 error={mensajeError}
                 ayuda={bloqueado ? 'No editable después de la creación' : campo.ayuda}
               >
-                {campo.tipo === 'select' ? (
+                {conBuscador ? (
+                  <Controller
+                    name={campo.nombre}
+                    control={control}
+                    rules={{ required: reglas.required }}
+                    render={({ field }) => (
+                      <SelectBuscable
+                        valor={field.value as string | undefined}
+                        opciones={campo.opciones ?? []}
+                        onCambiar={field.onChange}
+                        onBlur={field.onBlur}
+                        disabled={bloqueado}
+                        invalido={Boolean(mensajeError)}
+                      />
+                    )}
+                  />
+                ) : campo.tipo === 'select' ? (
                   <Select disabled={bloqueado} {...registro}>
                     <option value="">Seleccionar</option>
                     {campo.opciones?.map((o) => (

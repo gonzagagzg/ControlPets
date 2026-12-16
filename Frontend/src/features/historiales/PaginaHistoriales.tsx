@@ -23,6 +23,7 @@ import {
   MensajeError,
   Modal,
   Select,
+  SelectBuscable,
   Tarjeta,
   TextArea,
 } from '@/shared/components/ui'
@@ -492,18 +493,15 @@ function SeccionReceta({ idHistorial }: { idHistorial: string }) {
                 : 'Solo se muestran productos con stock y sin caducar'
             }
           >
-            <Select
-              value={nuevo.idProducto}
-              onChange={(e) => setNuevo({ ...nuevo, idProducto: e.target.value })}
-            >
-              <option value="">Seleccionar</option>
-              {productosDisponibles.map((p) => (
-                <option key={p.idProducto} value={p.idProducto}>
-                  {p.nombre}
-                  {disponibilidad(p)}
-                </option>
-              ))}
-            </Select>
+            <SelectBuscable
+              valor={nuevo.idProducto}
+              onCambiar={(id) => setNuevo({ ...nuevo, idProducto: id })}
+              placeholder="Buscar medicamento…"
+              opciones={productosDisponibles.map((p) => ({
+                valor: p.idProducto,
+                etiqueta: `${p.nombre}${disponibilidad(p)}`,
+              }))}
+            />
           </Campo>
         </div>
 

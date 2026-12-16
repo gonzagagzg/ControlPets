@@ -422,6 +422,7 @@ export function PaginaCitas() {
           campos={[
             {
               nombre: 'idMascota',
+              buscable: true,
               etiqueta: 'Mascota',
               tipo: 'select',
               requerido: true,

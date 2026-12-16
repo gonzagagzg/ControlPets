@@ -190,6 +190,7 @@ export function PaginaMascotas() {
           },
           {
             nombre: 'idCliente',
+            buscable: true,
             etiqueta: 'Propietario',
             tipo: 'select',
             requerido: true,
@@ -200,6 +201,7 @@ export function PaginaMascotas() {
           },
           {
             nombre: 'idRaza',
+            buscable: true,
             etiqueta: 'Raza',
             tipo: 'select',
             requerido: true,

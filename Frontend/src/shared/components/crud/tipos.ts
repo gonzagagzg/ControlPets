@@ -28,6 +28,11 @@ export interface CampoFormulario<T> {
   /** Opciones para `tipo: 'select'`. Las llaves numéricas se convierten a number. */
   opciones?: OpcionSelect[]
   /** El select devuelve number en vez de string (llaves SERIAL). */
+  /**
+   * Muestra el selector con buscador (escribir para filtrar). Se activa
+   * solo cuando hay más de 8 opciones; con `true` se fuerza siempre.
+   */
+  buscable?: boolean
   opcionesNumericas?: boolean
   placeholder?: string
   ayuda?: string

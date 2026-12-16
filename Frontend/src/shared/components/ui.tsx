@@ -1,4 +1,4 @@
-import { forwardRef, useState, type ReactNode } from 'react'
+import { forwardRef, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Eye, EyeOff, Inbox, Loader2, X } from 'lucide-react'
 import { LogoIcono } from '@/shared/components/Logo'
 import { cn } from '@/shared/lib/utils'
@@ -296,5 +296,150 @@ export function Tarjeta({
       )}
       <div className="p-4 sm:p-5">{children}</div>
     </section>
+  )
+}
+
+/* ------------------------------------------------------- SelectBuscable */
+
+/** Quita tildes y pasa a minúsculas para comparar ("Ñañez" ~ "nanez"). */
+function normalizarTexto(texto: string): string {
+  return texto
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+}
+
+export interface OpcionBuscable {
+  valor: string | number
+  etiqueta: string
+}
+
+/**
+ * Selector con buscador: en listas largas (mascotas, clientes, productos…)
+ * se escribe parte del nombre o del documento y se filtra al instante.
+ * Teclado: ↑ ↓ para moverse, Enter para elegir, Esc para cerrar.
+ */
+export function SelectBuscable({
+  valor,
+  opciones,
+  onCambiar,
+  onBlur,
+  placeholder = 'Escriba para buscar…',
+  disabled,
+  invalido,
+}: {
+  valor: string | number | null | undefined
+  opciones: OpcionBuscable[]
+  onCambiar: (valor: string) => void
+  onBlur?: () => void
+  placeholder?: string
+  disabled?: boolean
+  invalido?: boolean
+}) {
+  const seleccionada = opciones.find((o) => String(o.valor) === String(valor ?? ''))
+  const [texto, setTexto] = useState('')
+  const [abierto, setAbierto] = useState(false)
+  const [activa, setActiva] = useState(0)
+  const contenedor = useRef<HTMLDivElement>(null)
+
+  const filtradas = useMemo(() => {
+    const buscado = normalizarTexto(texto.trim())
+    if (!buscado) return opciones
+    return opciones.filter((o) => normalizarTexto(o.etiqueta).includes(buscado))
+  }, [opciones, texto])
+
+  // Cierra la lista al hacer clic fuera del componente.
+  useEffect(() => {
+    if (!abierto) return
+    const cerrar = (e: MouseEvent) => {
+      if (contenedor.current && !contenedor.current.contains(e.target as Node)) {
+        setAbierto(false)
+        setTexto('')
+        onBlur?.()
+      }
+    }
+    document.addEventListener('mousedown', cerrar)
+    return () => document.removeEventListener('mousedown', cerrar)
+  }, [abierto, onBlur])
+
+  function elegir(opcion: OpcionBuscable) {
+    onCambiar(String(opcion.valor))
+    setTexto('')
+    setAbierto(false)
+  }
+
+  function manejarTecla(e: React.KeyboardEvent<HTMLInputElement>) {
+    if (e.key === 'ArrowDown') {
+      e.preventDefault()
+      setAbierto(true)
+      setActiva((i) => Math.min(i + 1, filtradas.length - 1))
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault()
+      setActiva((i) => Math.max(i - 1, 0))
+    } else if (e.key === 'Enter' && abierto) {
+      e.preventDefault()
+      const opcion = filtradas[activa]
+      if (opcion) elegir(opcion)
+    } else if (e.key === 'Escape') {
+      setAbierto(false)
+      setTexto('')
+    }
+  }
+
+  return (
+    <div ref={contenedor} className="relative">
+      <input
+        type="text"
+        disabled={disabled}
+        role="combobox"
+        aria-expanded={abierto}
+        aria-invalid={invalido || undefined}
+        className={cn(claseControl, 'pr-8', invalido && 'border-red-400')}
+        placeholder={seleccionada ? seleccionada.etiqueta : placeholder}
+        value={abierto ? texto : (seleccionada?.etiqueta ?? '')}
+        onFocus={() => {
+          setAbierto(true)
+          setActiva(0)
+        }}
+        onChange={(e) => {
+          setTexto(e.target.value)
+          setAbierto(true)
+          setActiva(0)
+        }}
+        onKeyDown={manejarTecla}
+      />
+      <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-slate-400">
+        ▾
+      </span>
+      {abierto && !disabled && (
+        <ul
+          role="listbox"
+          className="absolute z-50 mt-1 max-h-60 w-full overflow-auto rounded-lg border border-slate-200 bg-white py-1 text-sm shadow-lg"
+        >
+          {filtradas.length === 0 && (
+            <li className="px-3 py-2 text-slate-400">Sin resultados para “{texto}”</li>
+          )}
+          {filtradas.map((o, i) => (
+            <li
+              key={o.valor}
+              role="option"
+              aria-selected={String(o.valor) === String(valor ?? '')}
+              onMouseDown={(e) => {
+                e.preventDefault()
+                elegir(o)
+              }}
+              onMouseEnter={() => setActiva(i)}
+              className={cn(
+                'cursor-pointer px-3 py-2',
+                i === activa ? 'bg-brand-50 text-brand-800' : 'text-slate-700',
+                String(o.valor) === String(valor ?? '') && 'font-medium',
+              )}
+            >
+              {o.etiqueta}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   )
 }

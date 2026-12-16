@@ -11,10 +11,14 @@ import type { Cliente, PaginaResponse } from '@/shared/types/api'
  * del `invalidateQueries({queryKey:['clientes']})` que ya disparan las
  * mutaciones crear/actualizar/eliminar de `clientesApi` (crearHooksCrud).
  */
-export function useClientesPaginado(pagina: number, tamanio: number) {
+export function useClientesPaginado(pagina: number, tamanio: number, buscar = '') {
   return useQuery<PaginaResponse<Cliente>>({
-    queryKey: ['clientes', 'paginado', pagina, tamanio],
-    queryFn: () => api.get<PaginaResponse<Cliente>>('/api/clientes', { pagina, tamanio }),
+    queryKey: ['clientes', 'paginado', pagina, tamanio, buscar],
+    queryFn: () =>
+      api.get<PaginaResponse<Cliente>>(
+        '/api/clientes',
+        buscar ? { pagina, tamanio, buscar } : { pagina, tamanio },
+      ),
     placeholderData: (anterior) => anterior,
   })
 }

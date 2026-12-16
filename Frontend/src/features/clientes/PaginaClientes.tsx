@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
-import { ChevronLeft, ChevronRight, Pencil, Plus, Trash2 } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Pencil, Plus, Search, Trash2 } from 'lucide-react'
 import { flexRender, getCoreRowModel, useReactTable, type ColumnDef } from '@tanstack/react-table'
 import {
   Badge,
@@ -51,7 +51,19 @@ export function PaginaClientes() {
   const puedeEliminar = permisos.puede('CLIENTES', 'ELIMINAR')
 
   const [pagina, setPagina] = useState(0)
-  const paginaResp = useClientesPaginado(pagina, TAMANIO_PAGINA)
+
+  // Buscador: espera 300 ms tras la última tecla para no consultar en cada letra.
+  const [busqueda, setBusqueda] = useState('')
+  const [busquedaAplicada, setBusquedaAplicada] = useState('')
+  useEffect(() => {
+    const t = setTimeout(() => {
+      setBusquedaAplicada(busqueda.trim())
+      setPagina(0)
+    }, 300)
+    return () => clearTimeout(t)
+  }, [busqueda])
+
+  const paginaResp = useClientesPaginado(pagina, TAMANIO_PAGINA, busquedaAplicada)
   const mascotas = mascotasApi.useLista()
 
   const [modalAbierto, setModalAbierto] = useState(false)
@@ -163,6 +175,19 @@ export function PaginaClientes() {
           ) : undefined
         }
       />
+
+      <div className="mb-3 max-w-md">
+        <div className="relative">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+          <Input
+            value={busqueda}
+            onChange={(e) => setBusqueda(e.target.value)}
+            placeholder="Buscar por nombre, cédula/RUC, correo o teléfono…"
+            className="pl-9"
+            maxLength={100}
+          />
+        </div>
+      </div>
 
       {paginaResp.isLoading || mascotas.isLoading ? (
         <Cargando />

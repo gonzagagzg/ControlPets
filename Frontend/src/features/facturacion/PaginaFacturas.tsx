@@ -22,6 +22,7 @@ import {
   MensajeError,
   Modal,
   Select,
+  SelectBuscable,
 } from '@/shared/components/ui'
 import { formatearFechaHora, formatearMoneda, indexarPor } from '@/shared/lib/utils'
 import { limpiarDigitos } from '@/shared/lib/validacion'
@@ -301,14 +302,15 @@ function ModalEmision({ onCerrar }: { onCerrar: () => void }) {
         {emitirFactura.isError && <MensajeError error={emitirFactura.error} />}
 
         <Campo etiqueta="Cliente" requerido>
-          <Select value={idCliente} onChange={(e) => cambiarCliente(e.target.value)}>
-            <option value="">Seleccionar</option>
-            {clientesEmpresa.map((c) => (
-              <option key={c.idCliente} value={c.idCliente}>
-                {c.nombres} — {c.identificacion}
-              </option>
-            ))}
-          </Select>
+          <SelectBuscable
+            valor={idCliente}
+            onCambiar={cambiarCliente}
+            placeholder="Buscar por nombre o cédula/RUC…"
+            opciones={clientesEmpresa.map((c) => ({
+              valor: c.idCliente,
+              etiqueta: `${c.nombres} — ${c.identificacion}`,
+            }))}
+          />
         </Campo>
 
         {idCliente && (recetasPorFacturar.data ?? []).length > 0 && (
@@ -340,14 +342,15 @@ function ModalEmision({ onCerrar }: { onCerrar: () => void }) {
 
         <div className="grid grid-cols-1 items-end gap-2 sm:grid-cols-[1fr_100px_auto]">
           <Campo etiqueta="Producto">
-            <Select value={productoSel} onChange={(e) => setProductoSel(e.target.value)}>
-              <option value="">Seleccionar</option>
-              {productosEmpresa.map((p) => (
-                <option key={p.idProducto} value={p.idProducto}>
-                  {p.nombre} · {formatearMoneda(p.precioUnitario)} (stock {p.stockActual})
-                </option>
-              ))}
-            </Select>
+            <SelectBuscable
+              valor={productoSel}
+              onCambiar={setProductoSel}
+              placeholder="Buscar producto…"
+              opciones={productosEmpresa.map((p) => ({
+                valor: p.idProducto,
+                etiqueta: `${p.nombre} · ${formatearMoneda(p.precioUnitario)} (stock ${p.stockActual})`,
+              }))}
+            />
           </Campo>
           <Campo etiqueta="Cantidad">
             <Input

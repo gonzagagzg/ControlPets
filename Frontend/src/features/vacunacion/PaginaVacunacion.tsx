@@ -120,6 +120,7 @@ export function PaginaVacunacion() {
       campos={[
         {
           nombre: 'idMascota',
+          buscable: true,
           etiqueta: 'Mascota',
           tipo: 'select',
           requerido: true,
