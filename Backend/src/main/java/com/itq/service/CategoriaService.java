@@ -1,5 +1,7 @@
 package com.itq.service;
 
+
+import com.itq.validation.CampoValidator;
 import com.itq.dao.CategoriaDAO;
 import com.itq.model.Categoria;
 
@@ -125,7 +127,7 @@ public class CategoriaService {
         );
     }
 
-    private void validar(Categoria obj) {
+    private void validar(Categoria obj) throws SQLException {
 
         if (obj.getIdEmpresa() == null) {
             throw new IllegalArgumentException(
@@ -133,15 +135,20 @@ public class CategoriaService {
             );
         }
 
-        if (obj.getNombre() == null ||
-                obj.getNombre().trim().isEmpty()) {
+        obj.setNombre(
+                CampoValidator.nombreCategoria(obj.getNombre())
+        );
+
+        if (dao.existeNombre(
+                obj.getIdEmpresa(),
+                obj.getNombre(),
+                obj.getIdCategoria()
+        )) {
 
             throw new IllegalArgumentException(
-                    "El nombre de la categoría es obligatorio"
+                    "Ya existe una categoría con ese nombre"
             );
         }
-
-        obj.setNombre(obj.getNombre().trim());
     }
 
     private void validarEmpresaSesion(UUID idEmpresa) {

@@ -759,4 +759,96 @@ public class ClienteDAO {
 
         return obj;
     }
+
+    // =========================================================
+    // BÚSQUEDA PAGINADA (nombre, identificación, correo, teléfono)
+    // =========================================================
+
+    private static final String FILTRO_BUSQUEDA = """
+              (?::uuid IS NULL OR id_empresa = ?::uuid)
+              AND (
+                    nombres ILIKE ?
+                 OR identificacion ILIKE ?
+                 OR COALESCE(correo, '') ILIKE ?
+                 OR COALESCE(telefono, '') ILIKE ?
+              )
+            """;
+
+    /** idEmpresa null = todas las empresas (SuperUsuario). */
+    public List<Cliente> buscarPaginado(
+            UUID idEmpresa,
+            String texto,
+            int limite,
+            int offset
+    ) throws SQLException {
+
+        String sql = """
+                SELECT id_cliente, id_empresa, tipo_documento, identificacion,
+                       nombres, direccion, correo, telefono
+                FROM cliente
+                WHERE """ + FILTRO_BUSQUEDA + """
+                ORDER BY nombres
+                LIMIT ?
+                OFFSET ?
+                """;
+
+        List<Cliente> lista = new ArrayList<>();
+
+        try (Connection cn = ConexionBD.obtenerConexion();
+             PreparedStatement ps = cn.prepareStatement(sql)) {
+
+            int i = asignarFiltro(ps, idEmpresa, texto);
+            ps.setInt(i++, limite);
+            ps.setInt(i, offset);
+
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    lista.add(mapear(rs));
+                }
+            }
+        }
+
+        return lista;
+    }
+
+    public long contarBusqueda(
+            UUID idEmpresa,
+            String texto
+    ) throws SQLException {
+
+        String sql = "SELECT COUNT(*) FROM cliente WHERE " + FILTRO_BUSQUEDA;
+
+        try (Connection cn = ConexionBD.obtenerConexion();
+             PreparedStatement ps = cn.prepareStatement(sql)) {
+
+            asignarFiltro(ps, idEmpresa, texto);
+
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? rs.getLong(1) : 0;
+            }
+        }
+    }
+
+    /** Asigna los parámetros del filtro y devuelve el siguiente índice libre. */
+    private int asignarFiltro(
+            PreparedStatement ps,
+            UUID idEmpresa,
+            String texto
+    ) throws SQLException {
+
+        // Se escapan los comodines para buscar el texto literal.
+        String patron = "%" + texto
+                .replace("\\", "\\\\")
+                .replace("%", "\\%")
+                .replace("_", "\\_") + "%";
+
+        ps.setObject(1, idEmpresa, java.sql.Types.OTHER);
+        ps.setObject(2, idEmpresa, java.sql.Types.OTHER);
+        ps.setString(3, patron);
+        ps.setString(4, patron);
+        ps.setString(5, patron);
+        ps.setString(6, patron);
+
+        return 7;
+    }
 }

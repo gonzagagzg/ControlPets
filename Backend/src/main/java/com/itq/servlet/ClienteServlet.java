@@ -89,7 +89,8 @@ public class ClienteServlet extends HttpServlet {
                                         idEmpresa,
                                         superUsuario,
                                         pagina,
-                                        tamanio
+                                        tamanio,
+                                        req.getParameter("buscar")
                                 )
                         )
                 );

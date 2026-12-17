@@ -1,5 +1,9 @@
 package com.itq.servlet;
 
+import jakarta.servlet.ServletException;
+
+import com.itq.security.Autorizacion;
+
 import com.itq.dto.ApiResponse;
 import com.itq.model.Permiso;
 import com.itq.service.PermisoService;
@@ -14,6 +18,32 @@ import java.sql.SQLException;
 public class PermisoServlet extends HttpServlet {
     private final PermisoService service = new PermisoService();
 
+
+    /**
+     * Control de acceso previo a doGet/doPost/doPut/doDelete.
+     * Permisos: cualquier usuario autenticado puede consultarlos; únicamente el SuperUsuario los modifica.
+     */
+    @Override
+    protected void service(
+            HttpServletRequest req,
+            HttpServletResponse resp
+    ) throws ServletException, IOException {
+
+        try {
+
+            // Consultar: cualquier usuario autenticado (el catálogo de permisos (módulo/acción) se puede consultar);
+            // el menú del frontend se arma con esta información.
+            // Crear, editar o borrar: solo el SuperUsuario (es común a todas las veterinarias).
+            Autorizacion.exigirLecturaLibreEscrituraSuperUsuario(req);
+
+        } catch (SecurityException e) {
+
+            HttpUtil.error(resp, 403, e.getMessage());
+            return;
+        }
+
+        super.service(req, resp);
+    }
     @Override protected void doGet(HttpServletRequest req, HttpServletResponse resp) throws IOException {
         try {
             String raw = valorId(req);

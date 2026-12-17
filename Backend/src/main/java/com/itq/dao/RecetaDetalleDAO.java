@@ -10,7 +10,7 @@ import java.util.UUID;
 
 public class RecetaDetalleDAO {
     public List<RecetaDetalle> listar() throws SQLException {
-        String sql = "SELECT id_detalle_receta, id_receta, id_producto, dosis, frecuencia, duracion_dias FROM receta_detalle ORDER BY id_detalle_receta";
+        String sql = "SELECT id_detalle_receta, id_receta, id_producto, dosis, frecuencia, duracion_dias, cantidad FROM receta_detalle ORDER BY id_detalle_receta";
         List<RecetaDetalle> lista = new ArrayList<>();
         try (Connection cn = ConexionBD.obtenerConexion(); PreparedStatement ps = cn.prepareStatement(sql); ResultSet rs = ps.executeQuery()) {
             while (rs.next()) lista.add(mapear(rs));
@@ -23,7 +23,7 @@ public class RecetaDetalleDAO {
      * receta padre, por eso el listado se filtra con un JOIN.
      */
     public List<RecetaDetalle> listarPorEmpresa(UUID idEmpresa) throws SQLException {
-        String sql = "SELECT rd.id_detalle_receta, rd.id_receta, rd.id_producto, rd.dosis, rd.frecuencia, rd.duracion_dias "
+        String sql = "SELECT rd.id_detalle_receta, rd.id_receta, rd.id_producto, rd.dosis, rd.frecuencia, rd.duracion_dias, rd.cantidad "
                 + "FROM receta_detalle rd INNER JOIN receta r ON r.id_receta = rd.id_receta "
                 + "WHERE r.id_empresa = ? ORDER BY rd.id_detalle_receta";
         List<RecetaDetalle> lista = new ArrayList<>();
@@ -37,7 +37,7 @@ public class RecetaDetalleDAO {
     }
 
     public Optional<RecetaDetalle> buscarPorId(UUID idDetalleReceta) throws SQLException {
-        String sql = "SELECT id_detalle_receta, id_receta, id_producto, dosis, frecuencia, duracion_dias FROM receta_detalle WHERE id_detalle_receta = ?";
+        String sql = "SELECT id_detalle_receta, id_receta, id_producto, dosis, frecuencia, duracion_dias, cantidad FROM receta_detalle WHERE id_detalle_receta = ?";
         try (Connection cn = ConexionBD.obtenerConexion(); PreparedStatement ps = cn.prepareStatement(sql)) {
             ps.setObject(1, idDetalleReceta);
             try (ResultSet rs = ps.executeQuery()) { return rs.next() ? Optional.of(mapear(rs)) : Optional.empty(); }
@@ -45,7 +45,7 @@ public class RecetaDetalleDAO {
     }
 
     public Optional<RecetaDetalle> buscarPorIdYEmpresa(UUID idDetalleReceta, UUID idEmpresa) throws SQLException {
-        String sql = "SELECT rd.id_detalle_receta, rd.id_receta, rd.id_producto, rd.dosis, rd.frecuencia, rd.duracion_dias "
+        String sql = "SELECT rd.id_detalle_receta, rd.id_receta, rd.id_producto, rd.dosis, rd.frecuencia, rd.duracion_dias, rd.cantidad "
                 + "FROM receta_detalle rd INNER JOIN receta r ON r.id_receta = rd.id_receta "
                 + "WHERE rd.id_detalle_receta = ? AND r.id_empresa = ?";
         try (Connection cn = ConexionBD.obtenerConexion(); PreparedStatement ps = cn.prepareStatement(sql)) {
@@ -56,13 +56,14 @@ public class RecetaDetalleDAO {
     }
 
     public RecetaDetalle insertar(RecetaDetalle obj) throws SQLException {
-        String sql = "INSERT INTO receta_detalle (id_receta, id_producto, dosis, frecuencia, duracion_dias) VALUES (?, ?, ?, ?, ?) RETURNING id_detalle_receta";
+        String sql = "INSERT INTO receta_detalle (id_receta, id_producto, dosis, frecuencia, duracion_dias, cantidad) VALUES (?, ?, ?, ?, ?, ?) RETURNING id_detalle_receta";
         try (Connection cn = ConexionBD.obtenerConexion(); PreparedStatement ps = cn.prepareStatement(sql)) {
             ps.setObject(1, obj.getIdReceta());
             ps.setObject(2, obj.getIdProducto());
             ps.setObject(3, obj.getDosis());
             ps.setObject(4, obj.getFrecuencia());
             ps.setObject(5, obj.getDuracionDias());
+            ps.setObject(6, obj.getCantidad());
             try (ResultSet rs = ps.executeQuery()) {
                 if (!rs.next()) throw new SQLException("No se generó la clave primaria");
                 obj.setIdDetalleReceta(rs.getObject("id_detalle_receta", UUID.class));
@@ -72,20 +73,21 @@ public class RecetaDetalleDAO {
     }
 
     public boolean actualizar(RecetaDetalle obj) throws SQLException {
-        String sql = "UPDATE receta_detalle SET id_receta = ?, id_producto = ?, dosis = ?, frecuencia = ?, duracion_dias = ? WHERE id_detalle_receta = ?";
+        String sql = "UPDATE receta_detalle SET id_receta = ?, id_producto = ?, dosis = ?, frecuencia = ?, duracion_dias = ?, cantidad = ? WHERE id_detalle_receta = ?";
         try (Connection cn = ConexionBD.obtenerConexion(); PreparedStatement ps = cn.prepareStatement(sql)) {
             ps.setObject(1, obj.getIdReceta());
             ps.setObject(2, obj.getIdProducto());
             ps.setObject(3, obj.getDosis());
             ps.setObject(4, obj.getFrecuencia());
             ps.setObject(5, obj.getDuracionDias());
-            ps.setObject(6, obj.getIdDetalleReceta());
+            ps.setObject(6, obj.getCantidad());
+            ps.setObject(7, obj.getIdDetalleReceta());
             return ps.executeUpdate() > 0;
         }
     }
 
     public boolean actualizarPorEmpresa(RecetaDetalle obj, UUID idEmpresa) throws SQLException {
-        String sql = "UPDATE receta_detalle SET id_receta = ?, id_producto = ?, dosis = ?, frecuencia = ?, duracion_dias = ? "
+        String sql = "UPDATE receta_detalle SET id_receta = ?, id_producto = ?, dosis = ?, frecuencia = ?, duracion_dias = ?, cantidad = ? "
                 + "WHERE id_detalle_receta = ? AND id_receta IN (SELECT id_receta FROM receta WHERE id_empresa = ?)";
         try (Connection cn = ConexionBD.obtenerConexion(); PreparedStatement ps = cn.prepareStatement(sql)) {
             ps.setObject(1, obj.getIdReceta());
@@ -93,8 +95,9 @@ public class RecetaDetalleDAO {
             ps.setObject(3, obj.getDosis());
             ps.setObject(4, obj.getFrecuencia());
             ps.setObject(5, obj.getDuracionDias());
-            ps.setObject(6, obj.getIdDetalleReceta());
-            ps.setObject(7, idEmpresa);
+            ps.setObject(6, obj.getCantidad());
+            ps.setObject(7, obj.getIdDetalleReceta());
+            ps.setObject(8, idEmpresa);
             return ps.executeUpdate() > 0;
         }
     }
@@ -125,6 +128,7 @@ public class RecetaDetalleDAO {
         obj.setDosis(rs.getString("dosis"));
         obj.setFrecuencia(rs.getString("frecuencia"));
         obj.setDuracionDias((Integer) rs.getObject("duracion_dias"));
+        obj.setCantidad((Integer) rs.getObject("cantidad"));
         return obj;
     }
 }

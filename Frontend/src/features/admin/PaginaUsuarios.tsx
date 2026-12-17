@@ -239,6 +239,7 @@ function UsuariosDeMiEmpresa() {
     <PaginaCrud<Usuario>
       titulo="Usuarios"
       singular="usuario"
+      modulo="USUARIOS"
       descripcion="Cuentas de acceso al sistema"
       api={usuariosApi}
       campoId="idUsuario"
@@ -254,7 +255,7 @@ function UsuariosDeMiEmpresa() {
           requerido: true,
           maxLength: 50,
           formato: 'usuario',
-          ayuda: 'Sin espacios. Solo letras, números, punto, guion o guion bajo',
+          ayuda: 'De 4 a 50 caracteres, con al menos una letra. Sin espacios: letras, números, punto, guion o guion bajo',
         },
         {
           nombre: 'nombres',
@@ -263,6 +264,31 @@ function UsuariosDeMiEmpresa() {
           requerido: true,
           maxLength: 100,
           formato: 'nombre',
+        },
+        {
+          nombre: 'cedula',
+          etiqueta: 'Cédula',
+          tipo: 'texto',
+          requerido: true,
+          formato: 'cedula',
+          ayuda: 'Cédula ecuatoriana de 10 dígitos (única por usuario)',
+        },
+        {
+          nombre: 'telefono',
+          etiqueta: 'Teléfono',
+          tipo: 'texto',
+          requerido: true,
+          formato: 'telefono',
+          ayuda: '10 dígitos, empieza por 0',
+        },
+        {
+          nombre: 'direccion',
+          etiqueta: 'Dirección',
+          tipo: 'texto',
+          requerido: true,
+          formato: 'direccion',
+          anchoCompleto: true,
+          ayuda: 'Calle, número y referencia',
         },
         {
           nombre: 'idRol',
@@ -280,7 +306,7 @@ function UsuariosDeMiEmpresa() {
           requerido: true,
           maxLength: 255,
           anchoCompleto: true,
-          ayuda: 'La contraseña estara segura y se cifrada.',
+          ayuda: 'Mínimo 6 caracteres.',
         },
       ]}
     />

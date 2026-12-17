@@ -1,5 +1,9 @@
 package com.itq.servlet;
 
+import jakarta.servlet.ServletException;
+
+import com.itq.security.Autorizacion;
+
 import com.itq.dto.ApiResponse;
 import com.itq.model.Rol;
 import com.itq.service.RolService;
@@ -14,6 +18,29 @@ import java.sql.SQLException;
 public class RolServlet extends HttpServlet {
     private final RolService service = new RolService();
 
+
+    /**
+     * Control de acceso previo a doGet/doPost/doPut/doDelete.
+     * Roles fijos: cualquiera puede listarlos (el Administrador Local los asigna a sus usuarios); solo el SuperUsuario los crea, edita o borra.
+     */
+    @Override
+    protected void service(
+            HttpServletRequest req,
+            HttpServletResponse resp
+    ) throws ServletException, IOException {
+
+        try {
+
+            Autorizacion.exigirLecturaLibreEscrituraSuperUsuario(req);
+
+        } catch (SecurityException e) {
+
+            HttpUtil.error(resp, 403, e.getMessage());
+            return;
+        }
+
+        super.service(req, resp);
+    }
     @Override protected void doGet(HttpServletRequest req, HttpServletResponse resp) throws IOException {
         try {
             String raw = valorId(req);

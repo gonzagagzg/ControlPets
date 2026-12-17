@@ -37,9 +37,14 @@ import {
 } from './usuarioComponentes'
 import {
   MAX_DIGITOS_TELEFONO,
-  MIN_DIGITOS_TELEFONO,
+  mensajeErrorTelefono,
   PATRON_CORREO_VETERINARIA,
+  errorDireccion,
+  errorRazonSocial,
+  errorUsuario,
   limpiarNombre,
+  limpiarDireccion,
+  limpiarRazonSocial,
   limpiarTelefono,
   limpiarUsuario,
 } from '@/shared/lib/validacion'
@@ -256,14 +261,19 @@ function ModalNuevaEmpresa({ abierto, onCerrar }: { abierto: boolean; onCerrar: 
   const noCoincide =
     confirmarContrasena.length > 0 && confirmarContrasena !== adminContrasena
 
+  const razonSocialInvalida =
+    razonSocial.length > 0 ? errorRazonSocial(razonSocial) : undefined
+  const direccionInvalida = direccion.length > 0 ? errorDireccion(direccion) : undefined
+  const usuarioInvalido = errorUsuario(adminUsuario)
+
   const correoInvalido = correo.length > 0 && !correoVeterinariaValido(correo)
   const errorCorreo = correoInvalido
-    ? 'Solo se permiten correos con dominio @gmail.com o @outlook.com'
+    ? 'Solo se permiten correos con dominio @gmail.com, @hotmail.com u @outlook.com'
     : undefined
 
-  const telefonoCorto = telefono.length > 0 && telefono.length < MIN_DIGITOS_TELEFONO
+  const telefonoCorto = Boolean(mensajeErrorTelefono(telefono))
   const errorTelefono = telefonoCorto
-    ? `El teléfono debe tener entre ${MIN_DIGITOS_TELEFONO} y ${MAX_DIGITOS_TELEFONO} dígitos`
+    ? mensajeErrorTelefono(telefono)
     : undefined
 
   function enviar(e: FormEvent) {
@@ -272,8 +282,8 @@ function ModalNuevaEmpresa({ abierto, onCerrar }: { abierto: boolean; onCerrar: 
     // en una sola transacción (EmpresaService.crearConAdmin).
     const payload = {
       ruc,
-      razonSocial,
-      direccion,
+      razonSocial: razonSocial.trim(),
+      direccion: direccion.trim(),
       correo: correo || undefined,
       telefono: telefono || undefined,
       activo: true,
@@ -328,18 +338,28 @@ function ModalNuevaEmpresa({ abierto, onCerrar }: { abierto: boolean; onCerrar: 
               ) : null}
             </div>
           )}
-          <Campo etiqueta="Razón social" requerido>
+          <Campo
+            etiqueta="Razón social"
+            requerido
+            ayuda="Letras y números; debe contener al menos una letra."
+            error={razonSocialInvalida}
+          >
             <Input
               value={razonSocial}
-              onChange={(e) => setRazonSocial(e.target.value)}
+              onChange={(e) => setRazonSocial(limpiarRazonSocial(e.target.value))}
               maxLength={150}
               required
             />
           </Campo>
-          <Campo etiqueta="Dirección" requerido>
+          <Campo
+            etiqueta="Dirección"
+            requerido
+            ayuda="Calle, número y referencia. No puede ser solo números."
+            error={direccionInvalida}
+          >
             <Input
               value={direccion}
-              onChange={(e) => setDireccion(e.target.value)}
+              onChange={(e) => setDireccion(limpiarDireccion(e.target.value))}
               maxLength={255}
               required
             />
@@ -347,7 +367,7 @@ function ModalNuevaEmpresa({ abierto, onCerrar }: { abierto: boolean; onCerrar: 
           <Campo
             etiqueta="Correo"
             requerido
-            ayuda="Solo se permiten correos @gmail.com o @outlook.com"
+            ayuda="Solo se permiten correos @gmail.com, @hotmail.com u @outlook.com"
             error={errorCorreo}
           >
             <Input
@@ -365,7 +385,7 @@ function ModalNuevaEmpresa({ abierto, onCerrar }: { abierto: boolean; onCerrar: 
           </p>
           <Campo
             etiqueta="Teléfono"
-            ayuda={`Hasta ${MAX_DIGITOS_TELEFONO} dígitos, sin letras ni símbolos`}
+            ayuda={`${MAX_DIGITOS_TELEFONO} dígitos, empieza por 0 (ej. 0991234567)`}
             error={errorTelefono}
           >
             <Input
@@ -391,6 +411,7 @@ function ModalNuevaEmpresa({ abierto, onCerrar }: { abierto: boolean; onCerrar: 
             etiqueta="Usuario"
             requerido
             ayuda="Nombre de acceso al sistema (único). Sin espacios: letras, números, punto, guion o guion bajo"
+            error={usuarioInvalido}
           >
             <Input
               value={adminUsuario}
@@ -410,7 +431,7 @@ function ModalNuevaEmpresa({ abierto, onCerrar }: { abierto: boolean; onCerrar: 
           <Campo
             etiqueta="Contraseña"
             requerido
-            ayuda="Mínimo 6 caracteres. El backend la cifra con BCrypt."
+            ayuda="Mínimo 6 caracteres."
             error={contrasenaCorta ? 'La contraseña debe tener al menos 6 caracteres' : undefined}
           >
             <InputContrasena
@@ -444,7 +465,14 @@ function ModalNuevaEmpresa({ abierto, onCerrar }: { abierto: boolean; onCerrar: 
             type="submit"
             cargando={crear.isPending}
             disabled={
-              contrasenaCorta || noCoincide || !rucUtilizable || correoInvalido || telefonoCorto
+              contrasenaCorta ||
+              noCoincide ||
+              !rucUtilizable ||
+              !!usuarioInvalido ||
+              !!razonSocialInvalida ||
+              !!direccionInvalida ||
+              correoInvalido ||
+              telefonoCorto
             }
           >
             Crear veterinaria
@@ -499,14 +527,18 @@ function ModalEditarEmpresa({
   const claveNoCoincide =
     confirmarClaveAdmin.length > 0 && confirmarClaveAdmin !== nuevaClaveAdmin
 
+  const razonSocialInvalida =
+    razonSocial.length > 0 ? errorRazonSocial(razonSocial) : undefined
+  const direccionInvalida = direccion.length > 0 ? errorDireccion(direccion) : undefined
+
   const correoInvalido = correo.length > 0 && !correoVeterinariaValido(correo)
   const errorCorreo = correoInvalido
-    ? 'Solo se permiten correos con dominio @gmail.com o @outlook.com'
+    ? 'Solo se permiten correos con dominio @gmail.com, @hotmail.com u @outlook.com'
     : undefined
 
-  const telefonoCorto = telefono.length > 0 && telefono.length < MIN_DIGITOS_TELEFONO
+  const telefonoCorto = Boolean(mensajeErrorTelefono(telefono))
   const errorTelefono = telefonoCorto
-    ? `El teléfono debe tener entre ${MIN_DIGITOS_TELEFONO} y ${MAX_DIGITOS_TELEFONO} dígitos`
+    ? mensajeErrorTelefono(telefono)
     : undefined
 
   function enviar(e: FormEvent) {
@@ -517,8 +549,8 @@ function ModalEditarEmpresa({
         id: empresa.idEmpresa,
         datos: {
           ruc,
-          razonSocial,
-          direccion,
+          razonSocial: razonSocial.trim(),
+          direccion: direccion.trim(),
           correo: correo || undefined,
           telefono: telefono || undefined,
           activo: empresa.activo,
@@ -551,25 +583,35 @@ function ModalEditarEmpresa({
             required
           />
         </Campo>
-        <Campo etiqueta="Razón social" requerido>
+        <Campo
+            etiqueta="Razón social"
+            requerido
+            ayuda="Letras y números; debe contener al menos una letra."
+            error={razonSocialInvalida}
+          >
           <Input
             value={razonSocial}
-            onChange={(e) => setRazonSocial(e.target.value)}
+            onChange={(e) => setRazonSocial(limpiarRazonSocial(e.target.value))}
             maxLength={150}
             required
           />
         </Campo>
-        <Campo etiqueta="Dirección" requerido>
+        <Campo
+            etiqueta="Dirección"
+            requerido
+            ayuda="Calle, número y referencia. No puede ser solo números."
+            error={direccionInvalida}
+          >
           <Input
             value={direccion}
-            onChange={(e) => setDireccion(e.target.value)}
+            onChange={(e) => setDireccion(limpiarDireccion(e.target.value))}
             maxLength={255}
             required
           />
         </Campo>
         <Campo
           etiqueta="Correo"
-          ayuda="Solo se permiten correos @gmail.com o @outlook.com"
+          ayuda="Solo se permiten correos @gmail.com, @hotmail.com u @outlook.com"
           error={errorCorreo}
         >
           <Input
@@ -582,7 +624,7 @@ function ModalEditarEmpresa({
         </Campo>
         <Campo
           etiqueta="Teléfono"
-          ayuda={`Hasta ${MAX_DIGITOS_TELEFONO} dígitos, sin letras ni símbolos`}
+          ayuda={`${MAX_DIGITOS_TELEFONO} dígitos, empieza por 0 (ej. 0991234567)`}
           error={errorTelefono}
         >
           <Input
@@ -636,6 +678,8 @@ function ModalEditarEmpresa({
             cargando={actualizar.isPending || cambiarClaveAdmin.isPending}
             disabled={
               (rucCompleto && !rucValido) ||
+              !!razonSocialInvalida ||
+              !!direccionInvalida ||
               correoInvalido ||
               telefonoCorto ||
               claveCorta ||

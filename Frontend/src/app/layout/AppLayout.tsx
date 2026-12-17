@@ -39,6 +39,14 @@ interface ItemNav {
   modulo: string | null
   soloSuperUsuario?: boolean
   /**
+   * Acción mínima requerida en el módulo (por defecto basta con cualquier
+   * permiso del módulo). Ej.: Productos exige CREAR, así el Veterinario,
+   * que solo los consulta al recetar, no ve la pantalla de gestión.
+   */
+  accion?: string
+  /** Si se indica, solo estos roles (además del SuperUsuario) ven el ítem. */
+  roles?: string[]
+  /**
    * Ítems que no aplican al SuperUsuario porque operan sobre la veterinaria
    * del JWT, que él no tiene (p. ej. Mensualidades o Veterinarios).
    */
@@ -62,8 +70,8 @@ const SECCIONES: { titulo: string; items: ItemNav[] }[] = [
         Icono: Stethoscope,
         modulo: 'HISTORIALES',
       },
-      { ruta: '/app/vacunacion', etiqueta: 'Vacunación', Icono: Syringe, modulo: 'MASCOTAS' },
-      { ruta: '/app/recetas', etiqueta: 'Recetas', Icono: ClipboardList, modulo: null },
+      { ruta: '/app/vacunacion', etiqueta: 'Vacunación', Icono: Syringe, modulo: 'VACUNACION' },
+      { ruta: '/app/recetas', etiqueta: 'Recetas', Icono: ClipboardList, modulo: 'RECETAS' },
     ],
   },
   {
@@ -81,7 +89,20 @@ const SECCIONES: { titulo: string; items: ItemNav[] }[] = [
   {
     titulo: 'Comercial',
     items: [
-      { ruta: '/app/productos', etiqueta: 'Productos', Icono: Package, modulo: 'PRODUCTOS' },
+      {
+        ruta: '/app/productos',
+        etiqueta: 'Productos',
+        Icono: Package,
+        modulo: 'PRODUCTOS',
+        accion: 'CREAR',
+      },
+      {
+        ruta: '/app/categorias',
+        etiqueta: 'Categorías de productos',
+        Icono: Tags,
+        modulo: 'CATEGORIAS',
+        accion: 'CREAR',
+      },
       { ruta: '/app/inventario', etiqueta: 'Inventario', Icono: Boxes, modulo: 'INVENTARIO' },
       { ruta: '/app/facturas', etiqueta: 'Facturación', Icono: Receipt, modulo: 'FACTURAS' },
     ],
@@ -89,7 +110,13 @@ const SECCIONES: { titulo: string; items: ItemNav[] }[] = [
   {
     titulo: 'Configuración',
     items: [
-      { ruta: '/app/catalogos', etiqueta: 'Catálogos', Icono: Tags, modulo: 'CATEGORIAS' },
+      {
+        ruta: '/app/catalogos',
+        etiqueta: 'Datos generales',
+        Icono: Tags,
+        modulo: null,
+        soloSuperUsuario: true,
+      },
       { ruta: '/app/usuarios', etiqueta: 'Usuarios', Icono: UserSquare, modulo: 'USUARIOS' },
       {
         ruta: '/app/veterinarios',
@@ -99,7 +126,14 @@ const SECCIONES: { titulo: string; items: ItemNav[] }[] = [
         // El SuperUsuario no tiene veterinaria propia: no hay veterinarios que gestionar.
         ocultoParaSuperUsuario: true,
       },
-      { ruta: '/app/accesos', etiqueta: 'Roles y permisos', Icono: ShieldCheck, modulo: 'USUARIOS' },
+      {
+        ruta: '/app/accesos',
+        etiqueta: 'Roles y permisos',
+        Icono: ShieldCheck,
+        modulo: null,
+        // El Administrador Local la ve en modo consulta; solo el SuperUsuario la modifica.
+        roles: ['Administrador Local', 'Administrador Global'],
+      },
       {
         ruta: '/app/empresas',
         etiqueta: 'Veterinarias (SaaS)',
@@ -132,7 +166,9 @@ export function AppLayout() {
       items: seccion.items.filter((item) => {
         if (item.soloSuperUsuario) return esSuper
         if (item.ocultoParaSuperUsuario && esSuper) return false
+        if (item.roles && !esSuper && !item.roles.includes(rol ?? '')) return false
         if (item.modulo === null) return true
+        if (item.accion) return permisos.puede(item.modulo, item.accion)
         return permisos.tieneAccesoAModulo(item.modulo)
       }),
     }))

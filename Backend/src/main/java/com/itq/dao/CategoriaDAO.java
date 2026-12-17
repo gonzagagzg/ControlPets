@@ -244,4 +244,38 @@ public class CategoriaDAO {
 
         return obj;
     }
+
+    /**
+     * ¿Ya existe en la empresa una categoría con ese nombre
+     * (sin distinguir mayúsculas/minúsculas)? idExcluir permite
+     * ignorar la propia categoría al editarla.
+     */
+    public boolean existeNombre(
+            UUID idEmpresa,
+            String nombre,
+            Integer idExcluir
+    ) throws SQLException {
+
+        String sql = """
+                SELECT 1
+                FROM categoria
+                WHERE id_empresa = ?
+                  AND LOWER(nombre) = LOWER(?)
+                  AND (? IS NULL OR id_categoria <> ?)
+                LIMIT 1
+                """;
+
+        try (Connection cn = ConexionBD.obtenerConexion();
+             PreparedStatement ps = cn.prepareStatement(sql)) {
+
+            ps.setObject(1, idEmpresa);
+            ps.setString(2, nombre);
+            ps.setObject(3, idExcluir, java.sql.Types.INTEGER);
+            ps.setObject(4, idExcluir, java.sql.Types.INTEGER);
+
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next();
+            }
+        }
+    }
 }

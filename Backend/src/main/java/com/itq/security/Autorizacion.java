@@ -99,4 +99,98 @@ public final class Autorizacion {
             }
         }
     }
+
+    // =========================================================
+    // AYUDAS PARA SERVLETS
+    // =========================================================
+
+    public static final String ROL_SUPER_USUARIO = "SuperUsuario";
+
+    public static final String ROL_ADMIN_LOCAL = "Administrador Local";
+
+    public static boolean tieneRol(
+            HttpServletRequest req,
+            String nombreRol
+    ) {
+
+        String rol =
+                (String) req.getAttribute("rol");
+
+        return rol != null &&
+                rol.equalsIgnoreCase(nombreRol);
+    }
+
+    /**
+     * Solo el SuperUsuario (dueño de la plataforma).
+     * Se usa en todo lo que es común a TODAS las veterinarias:
+     * especies, razas, vacunas, IVA, roles y permisos.
+     */
+    public static void exigirSuperUsuario(
+            HttpServletRequest req
+    ) {
+
+        if (!tieneRol(req, ROL_SUPER_USUARIO)) {
+
+            throw new SecurityException(
+                    "Solo el administrador de la plataforma puede modificar esta información"
+            );
+        }
+    }
+
+    /**
+     * Traduce el método HTTP a la acción del permiso:
+     * GET = LISTAR (o VER si trae id), POST = CREAR,
+     * PUT = EDITAR, DELETE = ELIMINAR.
+     */
+    public static void exigirSegunMetodo(
+            HttpServletRequest req,
+            String modulo
+    ) {
+
+        String accion;
+
+        switch (req.getMethod().toUpperCase()) {
+
+            case "GET":
+                String path = req.getPathInfo();
+                accion = (path == null || path.isBlank() || path.equals("/"))
+                        ? "LISTAR"
+                        : "VER";
+                break;
+
+            case "POST":
+                accion = "CREAR";
+                break;
+
+            case "PUT":
+                accion = "EDITAR";
+                break;
+
+            case "DELETE":
+                accion = "ELIMINAR";
+                break;
+
+            default:
+                throw new SecurityException(
+                        "Operación no permitida"
+                );
+        }
+
+        exigir(req, modulo, accion);
+    }
+
+    /**
+     * Datos comunes de la plataforma: cualquier usuario autenticado
+     * puede consultarlos (los necesita en los formularios), pero solo
+     * el SuperUsuario puede crearlos, editarlos o borrarlos.
+     */
+    public static void exigirLecturaLibreEscrituraSuperUsuario(
+            HttpServletRequest req
+    ) {
+
+        if (!"GET".equalsIgnoreCase(req.getMethod())) {
+
+            exigirSuperUsuario(req);
+        }
+    }
 }

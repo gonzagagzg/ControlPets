@@ -17,6 +17,15 @@ export const PATRON_NOMBRE = /^[A-Za-zÁÉÍÓÚÜÑáéíóúüñ'’.,\- ]+$/
 /** Usuario de acceso: letras, números, punto, guion y guion bajo (sin espacios). */
 export const PATRON_USUARIO = /^[A-Za-z0-9._-]+$/
 
+/**
+ * Razón social: letras (con acentos y ñ), números, espacios y los signos
+ * habituales en nombres de empresas (& . , ' - ( )). Debe contener al menos
+ * una letra: no se admiten razones sociales solo numéricas.
+ */
+export const PATRON_RAZON_SOCIAL = /^[A-Za-z0-9ÁÉÍÓÚÜÑáéíóúüñ&'’.,()\- ]+$/
+export const MIN_LARGO_RAZON_SOCIAL = 3
+export const MAX_LARGO_RAZON_SOCIAL = 150
+
 /** Código interno (ej. VET-001): letras, números y guiones. */
 export const PATRON_CODIGO = /^[A-Za-z0-9-]+$/
 
@@ -27,11 +36,20 @@ export const PATRON_DIGITOS = /^\d+$/
 export const PATRON_CORREO = /^[A-Za-z0-9+_.-]+@[A-Za-z0-9.-]+$/
 
 /** Dominios admitidos al registrar veterinarias. */
-export const PATRON_CORREO_VETERINARIA = /^[A-Za-z0-9+_.-]+@(gmail\.com|outlook\.com)$/
+export const PATRON_CORREO_VETERINARIA = /^[A-Za-z0-9+_.-]+@(gmail\.com|hotmail\.com|outlook\.com)$/
 
 /** Ecuador: los teléfonos móviles tienen 10 dígitos; los fijos, 9. */
 export const MAX_DIGITOS_TELEFONO = 10
-export const MIN_DIGITOS_TELEFONO = 7
+export const MIN_DIGITOS_TELEFONO = 10
+
+/** Ecuador: 10 dígitos empezando por 0 (igual que EmpresaValidator.telefono). */
+export const PATRON_TELEFONO = /^0\d{9}$/
+
+/** Mensaje de error del teléfono, o undefined si es válido (vacío = opcional). */
+export function mensajeErrorTelefono(valor: string): string | undefined {
+  if (!valor) return undefined
+  return PATRON_TELEFONO.test(valor) ? undefined : 'El teléfono debe tener 10 dígitos y empezar por 0'
+}
 
 /* --------------------------------------------------------- Limpiadores */
 
@@ -43,6 +61,71 @@ export function limpiarNombre(valor: string): string {
 /** Quita espacios y símbolos no válidos para un nombre de usuario. */
 export function limpiarUsuario(valor: string): string {
   return valor.replace(/[^A-Za-z0-9._-]/g, '')
+}
+
+/** Quita los caracteres no válidos para una razón social y evita dobles espacios. */
+export function limpiarRazonSocial(valor: string): string {
+  return valor
+    .replace(/[^A-Za-z0-9ÁÉÍÓÚÜÑáéíóúüñ&'’.,()\- ]/g, '')
+    .replace(/^\s+/, '')
+    .replace(/\s{2,}/g, ' ')
+    .slice(0, MAX_LARGO_RAZON_SOCIAL)
+}
+
+/**
+ * Devuelve el mensaje de error de una razón social, o `undefined` si es válida.
+ * Mismas reglas que `EmpresaService.validarRazonSocial` en el backend.
+ */
+export function errorRazonSocial(valor: string): string | undefined {
+  const limpio = valor.trim()
+  if (!limpio) return 'La razón social es obligatoria'
+  if (limpio.length < MIN_LARGO_RAZON_SOCIAL)
+    return `La razón social debe tener al menos ${MIN_LARGO_RAZON_SOCIAL} caracteres`
+  if (!PATRON_RAZON_SOCIAL.test(limpio))
+    return 'Solo letras, números, espacios y los signos & . , \' - ( )'
+  if (!/[A-Za-zÁÉÍÓÚÜÑáéíóúüñ]/.test(limpio))
+    return 'La razón social debe contener letras, no solo números'
+  return undefined
+}
+
+/**
+ * Dirección: letras, números, espacios y # ° º / . , ' - ( ).
+ * Debe incluir al menos 3 letras (nombre de calle o sector), no solo números.
+ * Mismas reglas que `EmpresaValidator.direccion` en el backend.
+ */
+export const PATRON_DIRECCION = /^[A-Za-z0-9ÁÉÍÓÚÜÑáéíóúüñ#°º/'’.,()\- ]+$/
+export const MIN_LARGO_DIRECCION = 5
+export const MAX_LARGO_DIRECCION = 255
+
+export function limpiarDireccion(valor: string): string {
+  return valor
+    .replace(/[^A-Za-z0-9ÁÉÍÓÚÜÑáéíóúüñ#°º/'’.,()\- ]/g, '')
+    .replace(/^\s+/, '')
+    .replace(/\s{2,}/g, ' ')
+    .slice(0, MAX_LARGO_DIRECCION)
+}
+
+export function errorDireccion(valor: string): string | undefined {
+  const limpio = valor.trim()
+  if (!limpio) return 'La dirección es obligatoria'
+  if (limpio.length < MIN_LARGO_DIRECCION)
+    return `La dirección debe tener al menos ${MIN_LARGO_DIRECCION} caracteres`
+  if (!PATRON_DIRECCION.test(limpio))
+    return "Solo letras, números, espacios y los signos # ° / . , ' - ( )"
+  const letras = limpio.match(/[A-Za-zÁÉÍÓÚÜÑáéíóúüñ]/g)?.length ?? 0
+  if (letras < 3) return 'Incluye el nombre de la calle o sector, no solo números'
+  return undefined
+}
+
+/** Usuario de acceso: 4 a 50 caracteres y al menos una letra. */
+export const MIN_LARGO_USUARIO = 4
+
+export function errorUsuario(valor: string): string | undefined {
+  if (!valor) return undefined
+  if (valor.length < MIN_LARGO_USUARIO)
+    return `El usuario debe tener al menos ${MIN_LARGO_USUARIO} caracteres`
+  if (!/[A-Za-z]/.test(valor)) return 'El usuario debe contener al menos una letra'
+  return undefined
 }
 
 /** Quita todo lo que no sea letra, número o guion (códigos internos). */
@@ -85,6 +168,8 @@ export type FormatoCampo =
   | 'correo'
   | 'correoVeterinaria'
   | 'decimal'
+  | 'cedula'
+  | 'direccion'
 
 export interface DefinicionFormato {
   /** Patrón que debe cumplir el valor al enviar. */
@@ -108,8 +193,11 @@ export const FORMATOS: Record<FormatoCampo, DefinicionFormato> = {
     filtrar: limpiarNombre,
   },
   usuario: {
-    patron: PATRON_USUARIO,
-    mensaje: 'Solo letras, números, punto, guion o guion bajo (sin espacios)',
+    // Igual que el backend (EmpresaValidator.usuario): al menos una letra.
+    patron: /^(?=.*[A-Za-z])[A-Za-z0-9._-]+$/,
+    mensaje: 'Debe contener al menos una letra; solo letras, números, punto, guion o guion bajo',
+    minLength: 4,
+    maxLength: 50,
     filtrar: limpiarUsuario,
   },
   codigo: {
@@ -124,8 +212,8 @@ export const FORMATOS: Record<FormatoCampo, DefinicionFormato> = {
     filtrar: limpiarDigitos,
   },
   telefono: {
-    patron: PATRON_DIGITOS,
-    mensaje: 'El teléfono solo admite números',
+    patron: PATRON_TELEFONO,
+    mensaje: 'El teléfono debe tener 10 dígitos y empezar por 0',
     inputMode: 'tel',
     maxLength: MAX_DIGITOS_TELEFONO,
     minLength: MIN_DIGITOS_TELEFONO,
@@ -138,8 +226,23 @@ export const FORMATOS: Record<FormatoCampo, DefinicionFormato> = {
   },
   correoVeterinaria: {
     patron: PATRON_CORREO_VETERINARIA,
-    mensaje: 'Solo se permiten correos @gmail.com o @outlook.com',
+    mensaje: 'Solo se permiten correos @gmail.com, @hotmail.com u @outlook.com',
     inputMode: 'email',
+  },
+  cedula: {
+    patron: /^\d{10}$/,
+    mensaje: 'La cédula debe tener 10 dígitos',
+    inputMode: 'numeric',
+    maxLength: 10,
+    minLength: 10,
+    filtrar: (valor: string) => limpiarDigitos(valor).slice(0, 10),
+  },
+  direccion: {
+    patron: PATRON_DIRECCION,
+    mensaje: "Solo letras, números, espacios y los signos # ° / . , ' - ( )",
+    minLength: MIN_LARGO_DIRECCION,
+    maxLength: MAX_LARGO_DIRECCION,
+    filtrar: limpiarDireccion,
   },
   decimal: {
     patron: /^\d+(\.\d{0,2})?$/,

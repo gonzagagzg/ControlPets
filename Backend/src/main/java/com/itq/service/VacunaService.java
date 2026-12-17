@@ -13,10 +13,16 @@ public class VacunaService {
     public Vacuna crear(Vacuna obj) throws SQLException { validar(obj); return dao.insertar(obj); }
     public boolean actualizar(Vacuna obj) throws SQLException { validar(obj); return dao.actualizar(obj); }
     public boolean eliminar(Integer idVacuna) throws SQLException { return dao.eliminar(idVacuna); }
-    private void validar(Vacuna obj) {
+
+    static void validar(Vacuna obj) {
         if (obj == null) throw new IllegalArgumentException("Los datos de la vacuna son obligatorios");
         if (vacio(obj.getNombre())) throw new IllegalArgumentException("El nombre de la vacuna es obligatorio");
-        obj.setNombre(obj.getNombre().trim());
+        obj.setNombre(obj.getNombre().trim().replaceAll("\\s+", " "));
+        Integer meses = obj.getIntervaloMeses();
+        if (meses != null && (meses < 1 || meses > 60)) {
+            throw new IllegalArgumentException("El intervalo de refuerzo debe estar entre 1 y 60 meses");
+        }
     }
-    private boolean vacio(String valor) { return valor == null || valor.trim().isEmpty(); }
+
+    private static boolean vacio(String valor) { return valor == null || valor.trim().isEmpty(); }
 }

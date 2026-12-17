@@ -1,5 +1,7 @@
 package com.itq.service;
 
+
+import com.itq.validation.CampoValidator;
 import com.itq.dao.ClienteDAO;
 import com.itq.dto.PaginaResponse;
 import com.itq.model.Cliente;
@@ -47,6 +49,45 @@ public class ClienteService {
     // =========================================================
     // LISTADO PAGINADO
     // =========================================================
+
+    /**
+     * Búsqueda por nombre, cédula/RUC, correo o teléfono (sin distinguir
+     * mayúsculas). Si el texto está vacío se comporta como el listado normal.
+     */
+    public PaginaResponse<Cliente> listarPaginado(
+            UUID idEmpresa,
+            boolean superUsuario,
+            int pagina,
+            int tamanio,
+            String buscar
+    ) throws SQLException {
+
+        if (buscar == null || buscar.isBlank()) {
+            return listarPaginado(idEmpresa, superUsuario, pagina, tamanio);
+        }
+
+        validarPaginacion(pagina, tamanio);
+
+        String texto = buscar.trim();
+
+        if (texto.length() > 100) {
+            throw new IllegalArgumentException("El texto de búsqueda es demasiado largo");
+        }
+
+        UUID empresa = null;
+
+        if (!superUsuario) {
+            validarEmpresaSesion(idEmpresa);
+            empresa = idEmpresa;
+        }
+
+        return new PaginaResponse<>(
+                dao.buscarPaginado(empresa, texto, tamanio, pagina * tamanio),
+                dao.contarBusqueda(empresa, texto),
+                pagina,
+                tamanio
+        );
+    }
 
     public PaginaResponse<Cliente> listarPaginado(
             UUID idEmpresa,
@@ -169,6 +210,8 @@ public class ClienteService {
 
         validar(obj);
 
+        verificarRucEnSri(obj, null);
+
         return dao.insertar(
                 obj
         );
@@ -216,6 +259,13 @@ public class ClienteService {
         );
 
         validar(obj);
+
+        verificarRucEnSri(
+                obj,
+                dao.buscarPorId(obj.getIdCliente())
+                        .map(Cliente::getIdentificacion)
+                        .orElse(null)
+        );
 
         return dao.actualizarPorEmpresa(
                 obj,
@@ -322,9 +372,11 @@ public class ClienteService {
             );
         }
 
+        // Se rechazan letras o símbolos (antes se borraban en silencio).
         String identificacion =
-                EcuadorValidator.limpiarNumero(
-                        obj.getIdentificacion()
+                CampoValidator.soloDigitos(
+                        obj.getIdentificacion(),
+                        "La identificación"
                 );
 
         if (identificacion == null) {
@@ -389,78 +441,46 @@ public class ClienteService {
             );
         }
 
+        // Con cédula: nombres de persona (solo letras).
+        // Con RUC: razón social (letras y números, al menos una letra).
         obj.setNombres(
-                obj.getNombres()
-                        .trim()
+                tipoDocumento.equals("RUC")
+                        ? CampoValidator.razonSocial(obj.getNombres())
+                        : CampoValidator.nombresPersona(obj.getNombres())
         );
 
         // -----------------------------------------------------
         // DIRECCIÓN
         // -----------------------------------------------------
 
-        if (!vacio(
-                obj.getDireccion()
-        )) {
-
-            obj.setDireccion(
-                    obj.getDireccion()
-                            .trim()
-            );
-        }
+        // Opcional, pero si se ingresa no puede ser solo números.
+        obj.setDireccion(
+                CampoValidator.direccionOpcional(
+                        obj.getDireccion()
+                )
+        );
 
         // -----------------------------------------------------
         // CORREO
         // -----------------------------------------------------
 
-        if (!vacio(
-                obj.getCorreo()
-        )) {
-
-            String correo =
-                    obj.getCorreo()
-                            .trim()
-                            .toLowerCase();
-
-            if (!PATRON_CORREO
-                    .matcher(correo)
-                    .matches()) {
-
-                throw new IllegalArgumentException(
-                        "El correo electrónico no es válido"
-                );
-            }
-
-            obj.setCorreo(
-                    correo
-            );
-        }
+        // Opcional: solo @gmail.com, @hotmail.com u @outlook.com.
+        obj.setCorreo(
+                CampoValidator.correoOpcional(
+                        obj.getCorreo()
+                )
+        );
 
         // -----------------------------------------------------
         // TELÉFONO
         // -----------------------------------------------------
 
-        if (!vacio(
-                obj.getTelefono()
-        )) {
-
-            String telefono =
-                    EcuadorValidator.limpiarNumero(
-                            obj.getTelefono()
-                    );
-
-            if (telefono == null ||
-                    telefono.length() < 7 ||
-                    telefono.length() > 15) {
-
-                throw new IllegalArgumentException(
-                        "El teléfono no es válido"
-                );
-            }
-
-            obj.setTelefono(
-                    telefono
-            );
-        }
+        // Opcional: 10 dígitos empezando por 0, sin letras ni símbolos.
+        obj.setTelefono(
+                CampoValidator.telefonoOpcional(
+                        obj.getTelefono()
+                )
+        );
     }
 
     // =========================================================
@@ -520,5 +540,48 @@ public class ClienteService {
 
         return valor == null ||
                 valor.trim().isEmpty();
+    }
+
+    // =========================================================
+    // RUC: EXISTENCIA EN EL SRI
+    // =========================================================
+
+    private final RucSriService rucSriService =
+            new RucSriService();
+
+    /**
+     * Si el cliente se identifica con RUC, se comprueba en el SRI que exista
+     * (igual que al registrar una veterinaria). Solo al crear o cuando el
+     * RUC cambia, para no consultar al SRI en cada edición.
+     */
+    private void verificarRucEnSri(
+            Cliente obj,
+            String identificacionAnterior
+    ) {
+
+        if (obj.getTipoDocumento() == null
+                || !"RUC".equalsIgnoreCase(obj.getTipoDocumento().trim())) {
+            return;
+        }
+
+        if (obj.getIdentificacion().equals(identificacionAnterior)) {
+            return;
+        }
+
+        boolean existe;
+
+        try {
+            existe = rucSriService.existeEnSri(obj.getIdentificacion());
+        } catch (IllegalStateException e) {
+            throw new IllegalArgumentException(
+                    "No fue posible verificar el RUC en el SRI en este momento. Intente nuevamente"
+            );
+        }
+
+        if (!existe) {
+            throw new IllegalArgumentException(
+                    "El RUC no consta registrado en el SRI"
+            );
+        }
     }
 }

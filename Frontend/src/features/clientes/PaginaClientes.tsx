@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
-import { ChevronLeft, ChevronRight, Pencil, Plus, Trash2 } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Pencil, Plus, Search, Trash2 } from 'lucide-react'
 import { flexRender, getCoreRowModel, useReactTable, type ColumnDef } from '@tanstack/react-table'
 import {
   Badge,
@@ -19,15 +19,18 @@ import { useClientesPaginado } from './api'
 import { cedulaEcuatorianaValida, rucEcuatorianoValido } from '@/shared/lib/sri'
 import {
   MAX_DIGITOS_TELEFONO,
-  MIN_DIGITOS_TELEFONO,
-  PATRON_CORREO,
+  mensajeErrorTelefono,
+  PATRON_CORREO_VETERINARIA,
   PATRON_NOMBRE,
+  errorDireccion,
   limpiarDigitos,
+  limpiarDireccion,
   limpiarNombre,
   limpiarTelefono,
 } from '@/shared/lib/validacion'
 import { esSuperUsuario, useSesion } from '@/shared/session/sesion'
 import type { Cliente, TipoDocumento } from '@/shared/types/api'
+import { usePermisos } from '@/shared/session/permisos'
 
 const TAMANIO_PAGINA = 20
 
@@ -41,8 +44,26 @@ const TAMANIO_PAGINA = 20
  * 10 dígitos) que el backend aplica en ClienteService.validar().
  */
 export function PaginaClientes() {
+  // El Veterinario solo consulta clientes; crear/editar/eliminar según permisos.
+  const permisos = usePermisos()
+  const puedeCrear = permisos.puede('CLIENTES', 'CREAR')
+  const puedeEditar = permisos.puede('CLIENTES', 'EDITAR')
+  const puedeEliminar = permisos.puede('CLIENTES', 'ELIMINAR')
+
   const [pagina, setPagina] = useState(0)
-  const paginaResp = useClientesPaginado(pagina, TAMANIO_PAGINA)
+
+  // Buscador: espera 300 ms tras la última tecla para no consultar en cada letra.
+  const [busqueda, setBusqueda] = useState('')
+  const [busquedaAplicada, setBusquedaAplicada] = useState('')
+  useEffect(() => {
+    const t = setTimeout(() => {
+      setBusquedaAplicada(busqueda.trim())
+      setPagina(0)
+    }, 300)
+    return () => clearTimeout(t)
+  }, [busqueda])
+
+  const paginaResp = useClientesPaginado(pagina, TAMANIO_PAGINA, busquedaAplicada)
   const mascotas = mascotasApi.useLista()
 
   const [modalAbierto, setModalAbierto] = useState(false)
@@ -87,7 +108,7 @@ export function PaginaClientes() {
             <Badge>Sin mascotas</Badge>
           ) : (
             <Link
-              to={`/mascotas?cliente=${row.original.idCliente}`}
+              to={`/app/mascotas?cliente=${row.original.idCliente}`}
               className="text-acento-600 hover:text-acento-700 hover:underline"
             >
               {total}
@@ -101,6 +122,7 @@ export function PaginaClientes() {
         header: '',
         cell: ({ row }) => (
           <div className="flex justify-end gap-1">
+            {puedeEditar && (
             <button
               onClick={() => {
                 setRegistroEditado(row.original)
@@ -111,6 +133,8 @@ export function PaginaClientes() {
             >
               <Pencil className="h-4 w-4" />
             </button>
+            )}
+            {puedeEliminar && (
             <button
               onClick={() => setRegistroAEliminar(row.original)}
               className="rounded-lg p-1.5 text-slate-500 hover:bg-red-50 hover:text-red-600"
@@ -118,11 +142,12 @@ export function PaginaClientes() {
             >
               <Trash2 className="h-4 w-4" />
             </button>
+            )}
           </div>
         ),
       },
     ],
-    [mascotasPorCliente],
+    [mascotasPorCliente, puedeEditar, puedeEliminar],
   )
 
   const tabla = useReactTable({
@@ -142,12 +167,27 @@ export function PaginaClientes() {
         titulo="Clientes"
         descripcion="Propietarios registrados en la clínica"
         acciones={
-          <Boton onClick={abrirCreacion}>
-            <Plus className="h-4 w-4" />
-            Nuevo
-          </Boton>
+          puedeCrear ? (
+            <Boton onClick={abrirCreacion}>
+              <Plus className="h-4 w-4" />
+              Nuevo
+            </Boton>
+          ) : undefined
         }
       />
+
+      <div className="mb-3 max-w-md">
+        <div className="relative">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+          <Input
+            value={busqueda}
+            onChange={(e) => setBusqueda(e.target.value)}
+            placeholder="Buscar por nombre, cédula/RUC, correo o teléfono…"
+            className="pl-9"
+            maxLength={100}
+          />
+        </div>
+      </div>
 
       {paginaResp.isLoading || mascotas.isLoading ? (
         <Cargando />
@@ -336,12 +376,16 @@ function ModalCliente({
     ? 'Los nombres solo pueden contener letras y espacios'
     : undefined
 
-  const correoInvalido = correo.length > 0 && !PATRON_CORREO.test(correo.trim())
-  const errorCorreo = correoInvalido ? 'Ingresa un correo electrónico válido' : undefined
+  // Igual que en Veterinarias: solo @gmail.com, @hotmail.com u @outlook.com.
+  const correoInvalido =
+    correo.length > 0 && !PATRON_CORREO_VETERINARIA.test(correo.trim().toLowerCase())
+  const errorCorreo = correoInvalido
+    ? 'Solo se permiten correos @gmail.com, @hotmail.com u @outlook.com'
+    : undefined
 
-  const telefonoCorto = telefono.length > 0 && telefono.length < MIN_DIGITOS_TELEFONO
+  const telefonoCorto = Boolean(mensajeErrorTelefono(telefono))
   const errorTelefono = telefonoCorto
-    ? `El teléfono debe tener entre ${MIN_DIGITOS_TELEFONO} y ${MAX_DIGITOS_TELEFONO} dígitos`
+    ? mensajeErrorTelefono(telefono)
     : undefined
 
   function enviar(e: FormEvent) {
@@ -418,7 +462,7 @@ function ModalCliente({
         <Campo
           etiqueta={esRuc ? 'RUC' : 'Cédula'}
           requerido
-          ayuda={esRuc ? '13 dígitos, RUC ecuatoriano (validación SRI)' : '10 dígitos, cédula ecuatoriana (validación SRI)'}
+          ayuda={esRuc ? '13 dígitos, RUC ecuatoriano' : '10 dígitos, cédula ecuatoriana'}
           error={errorDocumento}
         >
           <Input
@@ -445,8 +489,16 @@ function ModalCliente({
           />
         </Campo>
 
-        <Campo etiqueta="Dirección">
-          <Input value={direccion} onChange={(e) => setDireccion(e.target.value)} maxLength={200} />
+        <Campo
+          etiqueta="Dirección"
+          ayuda="Opcional. Calle, número y referencia; no puede ser solo números."
+          error={direccion.length > 0 ? errorDireccion(direccion) : undefined}
+        >
+          <Input
+            value={direccion}
+            onChange={(e) => setDireccion(limpiarDireccion(e.target.value))}
+            maxLength={200}
+          />
         </Campo>
 
         <Campo etiqueta="Correo" error={errorCorreo}>
@@ -455,13 +507,13 @@ function ModalCliente({
             value={correo}
             onChange={(e) => setCorreo(e.target.value)}
             maxLength={100}
-            placeholder="correo@ejemplo.com"
+            placeholder="correo@gmail.com"
           />
         </Campo>
 
         <Campo
           etiqueta="Teléfono"
-          ayuda={`Hasta ${MAX_DIGITOS_TELEFONO} dígitos, sin letras ni símbolos`}
+          ayuda={`${MAX_DIGITOS_TELEFONO} dígitos, empieza por 0 (ej. 0991234567)`}
           error={errorTelefono}
         >
           <Input
@@ -485,6 +537,7 @@ function ModalCliente({
             disabled={
               (documentoCompleto && !documentoValido) ||
               nombresInvalidos ||
+              (direccion.length > 0 && Boolean(errorDireccion(direccion))) ||
               correoInvalido ||
               telefonoCorto ||
               faltaEmpresa

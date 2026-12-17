@@ -1,5 +1,7 @@
 package com.itq.service;
 
+
+import com.itq.validation.CampoValidator;
 import com.itq.dao.RolDAO;
 import com.itq.dao.UsuarioDAO;
 import com.itq.model.Rol;
@@ -32,13 +34,11 @@ public class UsuarioService {
      * Roles que un usuario local puede asignar
      * a empleados de su propia veterinaria.
      *
-     * 3 = Veterinario
-     * 4 = Recepcionista
-     * 5 = Asistente Clínico
-     * 9 = Farmacéutico
+     * Se comparan por NOMBRE: los id_rol cambian según el orden en que
+     * se cargó cada base (p. ej. Farmacéutico es 7 en una y 9 en otra).
      */
-    private static final Set<Integer> ROLES_EMPLEADOS =
-            Set.of(3, 4, 5, 9);
+    private static final Set<String> ROLES_EMPLEADOS =
+            Set.of("Veterinario", "Recepcionista", "Asistente Clínico", "Farmacéutico");
 
     /*
      * Tipos válidos de bloqueo de usuario.
@@ -581,7 +581,7 @@ public class UsuarioService {
 
     private void validarBase(
             Usuario obj
-    ) {
+    ) throws SQLException {
 
         if (obj.getIdEmpresa() == null) {
 
@@ -624,13 +624,19 @@ public class UsuarioService {
         }
 
         obj.setUsuario(
-                obj.getUsuario()
-                        .trim()
+                CampoValidator.usuario(
+                        obj.getUsuario()
+                )
         );
 
         obj.setNombres(
-                obj.getNombres()
-                        .trim()
+                CampoValidator.nombresPersona(
+                        obj.getNombres()
+                )
+        );
+
+        validarDatosPersonales(
+                obj
         );
 
         /*
@@ -675,7 +681,7 @@ public class UsuarioService {
 
     private void validarRolEmpleado(
             Integer idRol
-    ) {
+    ) throws SQLException {
 
         if (idRol == null) {
 
@@ -684,9 +690,13 @@ public class UsuarioService {
             );
         }
 
-        if (!ROLES_EMPLEADOS.contains(
-                idRol
-        )) {
+        String nombreRol =
+                rolDao.buscarPorId(idRol)
+                        .map(r -> r.getNombre())
+                        .orElse(null);
+
+        if (nombreRol == null
+                || !ROLES_EMPLEADOS.contains(nombreRol)) {
 
             throw new SecurityException(
                     "No tiene autorización para asignar este rol"
@@ -720,5 +730,64 @@ public class UsuarioService {
 
         return valor == null ||
                 valor.trim().isEmpty();
+    }
+
+    // =========================================================
+    // DATOS PERSONALES DEL EMPLEADO
+    // =========================================================
+
+    /**
+     * Cédula, teléfono y dirección del empleado.
+     * - Obligatorios al CREAR un usuario.
+     * - Al editar, las cuentas antiguas (creadas antes de pedir estos
+     *   datos) pueden seguir sin ellos; si se ingresan, se validan.
+     * - La cédula debe ser ecuatoriana válida y no repetirse en el sistema.
+     */
+    private void validarDatosPersonales(
+            Usuario obj
+    ) throws SQLException {
+
+        boolean creando =
+                obj.getIdUsuario() == null;
+
+        if (obj.getCedula() == null || obj.getCedula().isBlank()) {
+
+            if (creando) {
+                throw new IllegalArgumentException("La cédula es obligatoria");
+            }
+
+            obj.setCedula(null);
+
+        } else {
+
+            String cedula =
+                    CampoValidator.soloDigitos(obj.getCedula(), "La cédula");
+
+            if (!com.itq.validation.EcuadorValidator.cedulaValida(cedula)) {
+                throw new IllegalArgumentException("La cédula ecuatoriana no es válida");
+            }
+
+            if (dao.existeCedula(cedula, obj.getIdUsuario())) {
+                throw new IllegalArgumentException("Ya existe un usuario registrado con esta cédula");
+            }
+
+            obj.setCedula(cedula);
+        }
+
+        obj.setTelefono(
+                CampoValidator.telefonoOpcional(obj.getTelefono())
+        );
+
+        if (creando && obj.getTelefono() == null) {
+            throw new IllegalArgumentException("El teléfono es obligatorio");
+        }
+
+        obj.setDireccion(
+                CampoValidator.direccionOpcional(obj.getDireccion())
+        );
+
+        if (creando && obj.getDireccion() == null) {
+            throw new IllegalArgumentException("La dirección es obligatoria");
+        }
     }
 }

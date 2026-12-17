@@ -15,6 +15,7 @@ import {
   Tarjeta,
 } from '@/shared/components/ui'
 import { cn } from '@/shared/lib/utils'
+import { esSuperUsuario, useSesion } from '@/shared/session/sesion'
 
 /**
  * Matriz de roles y permisos.
@@ -34,6 +35,10 @@ export function PaginaAccesos() {
   const revocar = useRevocarPermiso()
 
   const [rolSel, setRolSel] = useState<number | ''>('')
+
+  // Los permisos de cada rol son comunes a todas las veterinarias: solo el
+  // SuperUsuario los modifica. El Administrador Local los ve en modo consulta.
+  const soloLectura = !esSuperUsuario(useSesion((s) => s.rol))
 
   const permisosPorModulo = useMemo(() => {
     const mapa = new Map<string, typeof permisos.data>()
@@ -87,7 +92,7 @@ export function PaginaAccesos() {
       revocar.error
 
   function alternar(idPermiso: number) {
-    if (rolSel === '') {
+    if (rolSel === '' || soloLectura) {
       return
     }
 
@@ -107,8 +112,20 @@ export function PaginaAccesos() {
       <>
         <CabeceraPagina
             titulo="Roles y permisos"
-            descripcion="Define qué acciones puede realizar cada rol"
+            descripcion={
+              soloLectura
+                ? 'Consulta qué acciones puede realizar cada rol de tu equipo'
+                : 'Define qué acciones puede realizar cada rol (aplica a todas las veterinarias)'
+            }
         />
+
+        {soloLectura && (
+            <p className="mb-4 rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs text-slate-600">
+              Los permisos de cada rol son iguales en todas las veterinarias y los define el
+              administrador de la plataforma. Asigna a cada usuario el rol que le corresponde
+              desde <strong>Usuarios</strong>.
+            </p>
+        )}
 
         {error && (
             <div className="mb-4">
@@ -149,7 +166,9 @@ export function PaginaAccesos() {
 
         {rolSel === '' ? (
             <p className="rounded-xl border border-slate-200 bg-white px-5 py-10 text-center text-sm text-slate-500">
-              Selecciona un rol para administrar sus permisos.
+              {soloLectura
+                ? 'Selecciona un rol para ver sus permisos.'
+                : 'Selecciona un rol para administrar sus permisos.'}
             </p>
         ) : (
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
@@ -176,6 +195,7 @@ export function PaginaAccesos() {
                                         )
                                     }
                                     disabled={
+                                        soloLectura ||
                                         asignar.isPending ||
                                         revocar.isPending
                                     }
@@ -189,6 +209,7 @@ export function PaginaAccesos() {
                                             revocar.isPending
                                         ) &&
                                         'cursor-not-allowed opacity-60',
+                                        soloLectura && 'cursor-default hover:bg-transparent',
                                     )}
                                 >
                         <span>

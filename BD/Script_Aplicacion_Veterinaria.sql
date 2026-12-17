@@ -579,3 +579,357 @@ SELECT * FROM factura_detalle;
 -- 22. MOVIMIENTO_INVENTARIO
 SELECT * FROM movimiento_inventario;
 
+
+
+-- =========================================================================
+-- PERMISOS POR ROL (versión vigente). Contenido idéntico a
+-- BD/Migracion_2026_12_permisos_por_rol.sql: reemplaza las asignaciones
+-- anteriores y agrega el módulo VACUNACION.
+-- =========================================================================
+-- =========================================================================
+-- MIGRACIÓN: PERMISOS POR ROL (opción A - roles fijos)
+-- Fecha: 2026-12-14
+--
+-- Qué hace:
+--   1. Crea el módulo de permisos VACUNACION.
+--   2. Reasigna los permisos de cada rol según la matriz aprobada.
+--      El SuperUsuario conserva TODOS los permisos.
+--
+-- No modifica tablas ni borra datos de clientes, mascotas, facturas, etc.
+-- Solo reescribe la tabla rol_permiso (y agrega filas a permiso).
+-- Es idempotente: se puede ejecutar más de una vez.
+--
+-- ANTES DE EJECUTAR EN PRODUCCIÓN (Render): sacar respaldo de la base.
+--   pg_dump -Fc "<URL de la base>" > respaldo_antes_permisos.dump
+-- =========================================================================
+
+BEGIN;
+
+-- -------------------------------------------------------------------------
+-- 1. Nuevo módulo VACUNACION
+-- -------------------------------------------------------------------------
+INSERT INTO permiso (modulo, accion)
+SELECT v.modulo, v.accion
+FROM (VALUES
+    ('VACUNACION','LISTAR'), ('VACUNACION','VER'), ('VACUNACION','CREAR'),
+    ('VACUNACION','EDITAR'), ('VACUNACION','ELIMINAR')
+) AS v(modulo, accion)
+WHERE NOT EXISTS (
+    SELECT 1 FROM permiso p
+    WHERE p.modulo = v.modulo AND p.accion = v.accion
+);
+
+-- -------------------------------------------------------------------------
+-- 2. Matriz de permisos por rol
+--    L = LISTAR+VER, C = CREAR, E = EDITAR, B = ELIMINAR
+-- -------------------------------------------------------------------------
+CREATE TEMP TABLE matriz_permisos (
+    rol    VARCHAR(50),
+    modulo VARCHAR(50),
+    accion VARCHAR(20)
+) ON COMMIT DROP;
+
+INSERT INTO matriz_permisos (rol, modulo, accion)
+-- Administrador Local / Global: todo lo de SU veterinaria.
+SELECT r.rol, p.modulo, p.accion
+FROM (VALUES ('Administrador Local'), ('Administrador Global')) AS r(rol)
+CROSS JOIN permiso p
+WHERE p.modulo IN (
+    'CATEGORIAS','CITAS','CLIENTES','HISTORIALES','MASCOTAS','VACUNACION',
+    'INVENTARIO','PRODUCTOS','USUARIOS','VETERINARIOS','FACTURAS','RECETAS'
+)
+UNION ALL
+SELECT 'Veterinario', m.modulo, a.accion
+FROM (VALUES
+    ('CITAS',        'LISTAR,VER,CREAR,EDITAR'),
+    ('CLIENTES',     'LISTAR,VER'),
+    ('MASCOTAS',     'LISTAR,VER,EDITAR'),
+    ('HISTORIALES',  'LISTAR,VER,CREAR,EDITAR'),
+    ('VACUNACION',   'LISTAR,VER,CREAR,EDITAR'),
+    ('RECETAS',      'LISTAR,VER,CREAR,EDITAR'),
+    ('PRODUCTOS',    'LISTAR,VER'),          -- elegir medicamentos al recetar
+    ('CATEGORIAS',   'LISTAR,VER'),          -- filtrar medicamentos por categoría
+    ('VETERINARIOS', 'LISTAR,VER')
+) AS m(modulo, acciones)
+CROSS JOIN LATERAL unnest(string_to_array(m.acciones, ',')) AS a(accion)
+UNION ALL
+SELECT 'Recepcionista', m.modulo, a.accion
+FROM (VALUES
+    ('CITAS',        'LISTAR,VER,CREAR,EDITAR,ELIMINAR'),
+    ('CLIENTES',     'LISTAR,VER,CREAR,EDITAR'),
+    ('MASCOTAS',     'LISTAR,VER,CREAR,EDITAR'),
+    ('VACUNACION',   'LISTAR,VER'),
+    ('FACTURAS',     'LISTAR,VER,CREAR,EMITIR'),
+    ('PRODUCTOS',    'LISTAR,VER'),
+    ('VETERINARIOS', 'LISTAR,VER')
+) AS m(modulo, acciones)
+CROSS JOIN LATERAL unnest(string_to_array(m.acciones, ',')) AS a(accion)
+UNION ALL
+SELECT 'Asistente Clínico', m.modulo, a.accion
+FROM (VALUES
+    ('CITAS',        'LISTAR,VER,CREAR,EDITAR'),
+    ('CLIENTES',     'LISTAR,VER,CREAR,EDITAR'),
+    ('MASCOTAS',     'LISTAR,VER,CREAR,EDITAR'),
+    ('HISTORIALES',  'LISTAR,VER'),
+    ('VACUNACION',   'LISTAR,VER,CREAR'),
+    ('RECETAS',      'LISTAR,VER'),
+    ('PRODUCTOS',    'LISTAR,VER'),
+    ('VETERINARIOS', 'LISTAR,VER')
+) AS m(modulo, acciones)
+CROSS JOIN LATERAL unnest(string_to_array(m.acciones, ',')) AS a(accion)
+UNION ALL
+SELECT 'Farmacéutico', m.modulo, a.accion
+FROM (VALUES
+    ('CLIENTES',     'LISTAR,VER,CREAR'),
+    ('RECETAS',      'LISTAR,VER'),          -- para despachar lo recetado
+    ('PRODUCTOS',    'LISTAR,VER,CREAR,EDITAR'),
+    ('CATEGORIAS',   'LISTAR,VER,CREAR,EDITAR'),
+    ('INVENTARIO',   'LISTAR,VER,CREAR,EDITAR'),
+    ('FACTURAS',     'LISTAR,VER,CREAR,EMITIR')
+) AS m(modulo, acciones)
+CROSS JOIN LATERAL unnest(string_to_array(m.acciones, ',')) AS a(accion);
+
+-- Quitar los permisos actuales de los roles de veterinaria...
+DELETE FROM rol_permiso
+WHERE id_rol IN (
+    SELECT id_rol FROM rol
+    WHERE nombre IN (
+        'Administrador Local', 'Administrador Global', 'Veterinario',
+        'Recepcionista', 'Asistente Clínico', 'Farmacéutico'
+    )
+);
+
+-- ...y asignar los de la matriz.
+INSERT INTO rol_permiso (id_rol, id_permiso)
+SELECT DISTINCT r.id_rol, p.id_permiso
+FROM matriz_permisos m
+JOIN rol r     ON r.nombre = m.rol
+JOIN permiso p ON p.modulo = m.modulo AND p.accion = m.accion;
+
+-- SuperUsuario: todos los permisos (incluido VACUNACION).
+INSERT INTO rol_permiso (id_rol, id_permiso)
+SELECT r.id_rol, p.id_permiso
+FROM rol r
+CROSS JOIN permiso p
+WHERE r.nombre = 'SuperUsuario'
+  AND NOT EXISTS (
+      SELECT 1 FROM rol_permiso rp
+      WHERE rp.id_rol = r.id_rol AND rp.id_permiso = p.id_permiso
+  );
+
+COMMIT;
+
+
+
+-- =========================================================================
+-- VACUNACIÓN (próxima dosis) Y DESPACHO DE RECETAS. Contenido idéntico a
+-- BD/Migracion_2026_12_vacunas_y_despacho.sql
+-- =========================================================================
+-- =========================================================================
+-- MIGRACIÓN: VACUNACIÓN (próxima dosis automática) Y DESPACHO DE RECETAS
+-- Fecha: 2026-12-14
+--
+-- Qué hace (SOLO AGREGA columnas y permisos; no borra datos):
+--   1. vacuna.intervalo_meses          -> cada cuántos meses se repite la vacuna
+--   2. mascota_vacuna: lote, fecha_proxima_dosis (calculada por el sistema),
+--      id_veterinario (quién la aplicó) y observaciones
+--   3. receta: estado (Pendiente/Despachada), fecha_despacho, id_usuario_despacho
+--   4. receta_detalle.cantidad         -> unidades a entregar en farmacia
+--   5. Permiso RECETAS/DESPACHAR para Farmacéutico y Administradores
+--
+-- Requisito: haber ejecutado antes BD/Migracion_2026_12_permisos_por_rol.sql
+-- Es idempotente: se puede ejecutar más de una vez.
+--
+-- ANTES DE EJECUTAR EN PRODUCCIÓN (Render): sacar respaldo de la base.
+--   pg_dump -Fc "<URL de la base>" > respaldo_antes_vacunas_despacho.dump
+-- ORDEN EN PRODUCCIÓN: 1) respaldo  2) esta migración  3) desplegar el código.
+-- =========================================================================
+
+BEGIN;
+
+-- -------------------------------------------------------------------------
+-- 1. Intervalo de refuerzo por vacuna (catálogo común, lo edita el SuperUsuario)
+-- -------------------------------------------------------------------------
+ALTER TABLE vacuna
+    ADD COLUMN IF NOT EXISTS intervalo_meses INTEGER;
+
+DO $$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'ck_vacuna_intervalo') THEN
+        ALTER TABLE vacuna
+            ADD CONSTRAINT ck_vacuna_intervalo
+            CHECK (intervalo_meses IS NULL OR intervalo_meses BETWEEN 1 AND 60);
+    END IF;
+END $$;
+
+-- Valores iniciales habituales (refuerzo anual). Solo se completan si están
+-- vacíos, para no pisar lo que ya haya configurado el SuperUsuario.
+UPDATE vacuna SET intervalo_meses = 12
+WHERE intervalo_meses IS NULL
+  AND nombre IN ('Antirrábica', 'Parvovirus', 'Triple Felina',
+                 'Quíntuple Canina', 'Leucemia Felina');
+
+-- -------------------------------------------------------------------------
+-- 2. Datos del carné de vacunación
+-- -------------------------------------------------------------------------
+ALTER TABLE mascota_vacuna
+    ADD COLUMN IF NOT EXISTS lote VARCHAR(50),
+    ADD COLUMN IF NOT EXISTS fecha_proxima_dosis DATE,
+    ADD COLUMN IF NOT EXISTS id_veterinario UUID,
+    ADD COLUMN IF NOT EXISTS observaciones VARCHAR(255);
+
+DO $$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_mv_veterinario') THEN
+        ALTER TABLE mascota_vacuna
+            ADD CONSTRAINT fk_mv_veterinario
+            FOREIGN KEY (id_veterinario) REFERENCES veterinario(id_veterinario) ON DELETE SET NULL;
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'ck_mv_proxima_dosis') THEN
+        ALTER TABLE mascota_vacuna
+            ADD CONSTRAINT ck_mv_proxima_dosis
+            CHECK (fecha_proxima_dosis IS NULL OR fecha_proxima_dosis > fecha_aplicacion);
+    END IF;
+END $$;
+
+-- Completar la próxima dosis de las vacunaciones ya registradas.
+UPDATE mascota_vacuna mv
+SET fecha_proxima_dosis = (mv.fecha_aplicacion + make_interval(months => v.intervalo_meses))::date
+FROM vacuna v
+WHERE v.id_vacuna = mv.id_vacuna
+  AND v.intervalo_meses IS NOT NULL
+  AND mv.fecha_proxima_dosis IS NULL;
+
+-- Para el reporte de vacunas próximas o vencidas.
+CREATE INDEX IF NOT EXISTS idx_mv_empresa_proxima
+    ON mascota_vacuna (id_empresa, fecha_proxima_dosis);
+
+-- -------------------------------------------------------------------------
+-- 3. Estado de despacho de la receta
+-- -------------------------------------------------------------------------
+ALTER TABLE receta
+    ADD COLUMN IF NOT EXISTS estado VARCHAR(20) NOT NULL DEFAULT 'Pendiente',
+    ADD COLUMN IF NOT EXISTS fecha_despacho TIMESTAMP WITH TIME ZONE,
+    ADD COLUMN IF NOT EXISTS id_usuario_despacho UUID;
+
+DO $$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'ck_receta_estado') THEN
+        ALTER TABLE receta
+            ADD CONSTRAINT ck_receta_estado
+            CHECK (estado IN ('Pendiente', 'Despachada'));
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_receta_usuario_despacho') THEN
+        ALTER TABLE receta
+            ADD CONSTRAINT fk_receta_usuario_despacho
+            FOREIGN KEY (id_usuario_despacho) REFERENCES usuario(id_usuario) ON DELETE SET NULL;
+    END IF;
+END $$;
+
+-- -------------------------------------------------------------------------
+-- 4. Cantidad a entregar por medicamento (la indica el veterinario)
+-- -------------------------------------------------------------------------
+ALTER TABLE receta_detalle
+    ADD COLUMN IF NOT EXISTS cantidad INTEGER NOT NULL DEFAULT 1;
+
+DO $$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'ck_rd_cantidad') THEN
+        ALTER TABLE receta_detalle
+            ADD CONSTRAINT ck_rd_cantidad CHECK (cantidad > 0);
+    END IF;
+END $$;
+
+-- -------------------------------------------------------------------------
+-- 5. Permiso para despachar recetas
+-- -------------------------------------------------------------------------
+INSERT INTO permiso (modulo, accion)
+SELECT 'RECETAS', 'DESPACHAR'
+WHERE NOT EXISTS (
+    SELECT 1 FROM permiso WHERE modulo = 'RECETAS' AND accion = 'DESPACHAR'
+);
+
+INSERT INTO rol_permiso (id_rol, id_permiso)
+SELECT r.id_rol, p.id_permiso
+FROM rol r
+JOIN permiso p ON p.modulo = 'RECETAS' AND p.accion = 'DESPACHAR'
+WHERE r.nombre IN ('Farmacéutico', 'Administrador Local', 'Administrador Global', 'SuperUsuario')
+  AND NOT EXISTS (
+      SELECT 1 FROM rol_permiso rp
+      WHERE rp.id_rol = r.id_rol AND rp.id_permiso = p.id_permiso
+  );
+
+COMMIT;
+
+
+-- =========================================================================
+-- FACTURA VINCULADA A RECETA DESPACHADA. Contenido idéntico a
+-- BD/Migracion_2026_12_factura_receta.sql
+-- =========================================================================
+-- =========================================================================
+-- MIGRACIÓN: VINCULAR FACTURA CON RECETA DESPACHADA
+-- Fecha: 2026-12-14
+--
+-- Problema que resuelve: Farmacia descuenta el stock al despachar la receta.
+-- Si Recepción luego facturaba esos mismos medicamentos, el stock se
+-- descontaba DOS veces. Con factura.id_receta, la facturación sabe qué
+-- unidades ya salieron por el despacho y no las vuelve a descontar.
+--
+-- Solo AGREGA una columna opcional y un índice. No borra datos.
+-- Requisito: haber ejecutado antes BD/Migracion_2026_12_vacunas_y_despacho.sql
+-- Es idempotente.
+--
+-- PRODUCCIÓN (Render): 1) respaldo  2) migraciones en orden  3) desplegar código.
+-- =========================================================================
+
+BEGIN;
+
+ALTER TABLE factura
+    ADD COLUMN IF NOT EXISTS id_receta UUID;
+
+DO $$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_fact_receta') THEN
+        ALTER TABLE factura
+            ADD CONSTRAINT fk_fact_receta
+            FOREIGN KEY (id_receta) REFERENCES receta(id_receta) ON DELETE SET NULL;
+    END IF;
+END $$;
+
+-- Una receta se factura una sola vez (las facturas anuladas no cuentan).
+CREATE UNIQUE INDEX IF NOT EXISTS uq_factura_receta_vigente
+    ON factura (id_receta)
+    WHERE id_receta IS NOT NULL AND LOWER(estado) <> 'anulada';
+
+COMMIT;
+
+
+-- =========================================================================
+-- DATOS PERSONALES DE USUARIOS. Contenido idéntico a
+-- BD/Migracion_2026_12_datos_usuario.sql
+-- =========================================================================
+-- =========================================================================
+-- MIGRACIÓN: DATOS PERSONALES DE LOS USUARIOS (empleados)
+-- Fecha: 2026-12-15
+--
+-- Agrega cédula, teléfono y dirección a la tabla usuario.
+-- Son opcionales en la base para no romper las cuentas que ya existen;
+-- el sistema los exige al CREAR un usuario nuevo.
+-- La cédula no puede repetirse entre usuarios.
+--
+-- Solo AGREGA columnas e índice. No borra datos. Es idempotente.
+-- PRODUCCIÓN (Render): 1) respaldo  2) migraciones en orden  3) desplegar código.
+-- =========================================================================
+
+BEGIN;
+
+ALTER TABLE usuario
+    ADD COLUMN IF NOT EXISTS cedula VARCHAR(10),
+    ADD COLUMN IF NOT EXISTS telefono VARCHAR(10),
+    ADD COLUMN IF NOT EXISTS direccion VARCHAR(255);
+
+CREATE UNIQUE INDEX IF NOT EXISTS uq_usuario_cedula
+    ON usuario (cedula)
+    WHERE cedula IS NOT NULL;
+
+COMMIT;

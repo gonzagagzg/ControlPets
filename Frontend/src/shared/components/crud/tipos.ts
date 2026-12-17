@@ -28,6 +28,11 @@ export interface CampoFormulario<T> {
   /** Opciones para `tipo: 'select'`. Las llaves numéricas se convierten a number. */
   opciones?: OpcionSelect[]
   /** El select devuelve number en vez de string (llaves SERIAL). */
+  /**
+   * Muestra el selector con buscador (escribir para filtrar). Se activa
+   * solo cuando hay más de 8 opciones; con `true` se fuerza siempre.
+   */
+  buscable?: boolean
   opcionesNumericas?: boolean
   placeholder?: string
   ayuda?: string
@@ -85,4 +90,22 @@ export interface ConfiguracionCrud<T> {
    * al usuario a un error 403 del backend.
    */
   bloqueoGestion?: (registro: T) => string | null
+  /**
+   * Módulo de permisos (ej. 'PRODUCTOS'). Si se indica, los botones Nuevo,
+   * Editar y Eliminar solo aparecen cuando el rol tiene CREAR, EDITAR o
+   * ELIMINAR en ese módulo. El backend lo vuelve a validar siempre.
+   */
+  modulo?: string
+  /**
+   * Datos comunes a todas las veterinarias (especies, razas, vacunas, IVA):
+   * cualquiera puede consultarlos, pero solo el SuperUsuario los modifica.
+   */
+  soloSuperUsuarioEdita?: boolean
+  /**
+   * Género gramatical del singular, para "Nuevo producto" / "Nueva mascota".
+   * Si no se indica, se usa femenino cuando el singular termina en "a".
+   */
+  genero?: 'f' | 'm'
+  /** Filtro adicional sobre los registros listados (p. ej. mascotas de un cliente). */
+  filtro?: (registro: T) => boolean
 }

@@ -8,8 +8,11 @@ import java.util.List;
 import java.util.Optional;
 
 public class VacunaDAO {
+
+    private static final String COLUMNAS = "id_vacuna, nombre, intervalo_meses";
+
     public List<Vacuna> listar() throws SQLException {
-        String sql = "SELECT id_vacuna, nombre FROM vacuna ORDER BY id_vacuna";
+        String sql = "SELECT " + COLUMNAS + " FROM vacuna ORDER BY nombre";
         List<Vacuna> lista = new ArrayList<>();
         try (Connection cn = ConexionBD.obtenerConexion(); PreparedStatement ps = cn.prepareStatement(sql); ResultSet rs = ps.executeQuery()) {
             while (rs.next()) lista.add(mapear(rs));
@@ -18,7 +21,7 @@ public class VacunaDAO {
     }
 
     public Optional<Vacuna> buscarPorId(Integer idVacuna) throws SQLException {
-        String sql = "SELECT id_vacuna, nombre FROM vacuna WHERE id_vacuna = ?";
+        String sql = "SELECT " + COLUMNAS + " FROM vacuna WHERE id_vacuna = ?";
         try (Connection cn = ConexionBD.obtenerConexion(); PreparedStatement ps = cn.prepareStatement(sql)) {
             ps.setObject(1, idVacuna);
             try (ResultSet rs = ps.executeQuery()) { return rs.next() ? Optional.of(mapear(rs)) : Optional.empty(); }
@@ -26,9 +29,10 @@ public class VacunaDAO {
     }
 
     public Vacuna insertar(Vacuna obj) throws SQLException {
-        String sql = "INSERT INTO vacuna (nombre) VALUES (?) RETURNING id_vacuna";
+        String sql = "INSERT INTO vacuna (nombre, intervalo_meses) VALUES (?, ?) RETURNING id_vacuna";
         try (Connection cn = ConexionBD.obtenerConexion(); PreparedStatement ps = cn.prepareStatement(sql)) {
-            ps.setObject(1, obj.getNombre());
+            ps.setString(1, obj.getNombre());
+            ps.setObject(2, obj.getIntervaloMeses(), Types.INTEGER);
             try (ResultSet rs = ps.executeQuery()) {
                 if (!rs.next()) throw new SQLException("No se generó la clave primaria");
                 obj.setIdVacuna((Integer) rs.getObject("id_vacuna"));
@@ -38,10 +42,11 @@ public class VacunaDAO {
     }
 
     public boolean actualizar(Vacuna obj) throws SQLException {
-        String sql = "UPDATE vacuna SET nombre = ? WHERE id_vacuna = ?";
+        String sql = "UPDATE vacuna SET nombre = ?, intervalo_meses = ? WHERE id_vacuna = ?";
         try (Connection cn = ConexionBD.obtenerConexion(); PreparedStatement ps = cn.prepareStatement(sql)) {
-            ps.setObject(1, obj.getNombre());
-            ps.setObject(2, obj.getIdVacuna());
+            ps.setString(1, obj.getNombre());
+            ps.setObject(2, obj.getIntervaloMeses(), Types.INTEGER);
+            ps.setObject(3, obj.getIdVacuna());
             return ps.executeUpdate() > 0;
         }
     }
@@ -58,6 +63,7 @@ public class VacunaDAO {
         Vacuna obj = new Vacuna();
         obj.setIdVacuna((Integer) rs.getObject("id_vacuna"));
         obj.setNombre(rs.getString("nombre"));
+        obj.setIntervaloMeses((Integer) rs.getObject("intervalo_meses"));
         return obj;
     }
 }

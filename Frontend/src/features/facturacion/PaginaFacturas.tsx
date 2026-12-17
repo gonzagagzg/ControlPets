@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { ColumnDef } from '@tanstack/react-table'
 import { Info, Plus, Receipt, Trash2 } from 'lucide-react'
 import { api } from '@/shared/api/client'
@@ -22,11 +22,12 @@ import {
   MensajeError,
   Modal,
   Select,
+  SelectBuscable,
 } from '@/shared/components/ui'
 import { formatearFechaHora, formatearMoneda, indexarPor } from '@/shared/lib/utils'
 import { limpiarDigitos } from '@/shared/lib/validacion'
 import { useEsSuperUsuario } from '@/shared/session/sesion'
-import type { Factura, FacturaEmitirRequest, Producto } from '@/shared/types/api'
+import type { Factura, FacturaEmitirRequest, Producto, RecetaPorFacturar } from '@/shared/types/api'
 
 interface LineaCarrito {
   producto: Producto
@@ -86,9 +87,14 @@ export function PaginaFacturas() {
       {
         accessorKey: 'estado',
         header: 'Estado',
-        cell: ({ getValue }) => {
+        cell: ({ row, getValue }) => {
           const estado = getValue() as string
-          return <Badge tono={estado === 'Anulada' ? 'peligro' : 'exito'}>{estado}</Badge>
+          return (
+            <div className="flex flex-wrap gap-1">
+              <Badge tono={estado === 'Anulada' ? 'peligro' : 'exito'}>{estado}</Badge>
+              {row.original.idReceta && <Badge tono="info">Receta</Badge>}
+            </div>
+          )
         },
       },
       {
@@ -165,7 +171,20 @@ function useEmitirFactura() {
       qc.invalidateQueries({ queryKey: ['factura-detalles'] })
       qc.invalidateQueries({ queryKey: ['productos'] })
       qc.invalidateQueries({ queryKey: ['movimientos-inventario'] })
+      qc.invalidateQueries({ queryKey: ['recetas-por-facturar'] })
     },
+  })
+}
+
+/** Recetas despachadas en farmacia que el cliente aún no ha pagado. */
+function useRecetasPorFacturar(idCliente: string) {
+  return useQuery<RecetaPorFacturar[]>({
+    queryKey: ['recetas-por-facturar', idCliente],
+    queryFn: () =>
+      api.get<RecetaPorFacturar[]>(
+        `/api/facturas/recetas-por-facturar?idCliente=${encodeURIComponent(idCliente)}`,
+      ),
+    enabled: Boolean(idCliente),
   })
 }
 
@@ -177,7 +196,9 @@ function ModalEmision({ onCerrar }: { onCerrar: () => void }) {
   const emitirFactura = useEmitirFactura()
 
   const [idCliente, setIdCliente] = useState('')
+  const [idReceta, setIdReceta] = useState('')
   const [carrito, setCarrito] = useState<LineaCarrito[]>([])
+  const recetasPorFacturar = useRecetasPorFacturar(idCliente)
   const [productoSel, setProductoSel] = useState('')
   const [cantidad, setCantidad] = useState('1')
 
@@ -228,12 +249,41 @@ function ModalEmision({ onCerrar }: { onCerrar: () => void }) {
     setCantidad('1')
   }
 
+  /**
+   * Al elegir una receta despachada se cargan sus medicamentos en la factura.
+   * Esas unidades ya salieron de farmacia: el backend no las vuelve a descontar.
+   */
+  function elegirReceta(id: string) {
+    setIdReceta(id)
+    const receta = (recetasPorFacturar.data ?? []).find((r) => r.idReceta === id)
+    if (!receta) {
+      setCarrito([])
+      return
+    }
+    const lineas: LineaCarrito[] = []
+    for (const l of receta.lineas) {
+      const producto = productosEmpresa.find((p) => p.idProducto === l.idProducto)
+      if (producto) lineas.push({ producto, cantidad: l.cantidad })
+    }
+    setCarrito(lineas)
+  }
+
+  function cambiarCliente(id: string) {
+    setIdCliente(id)
+    // La receta es de una mascota del cliente: al cambiar de cliente se descarta.
+    if (idReceta) {
+      setIdReceta('')
+      setCarrito([])
+    }
+  }
+
   function emitir() {
     if (!idCliente || carrito.length === 0) return
 
     emitirFactura.mutate(
       {
         idCliente,
+        idReceta: idReceta || undefined,
         detalles: carrito.map((linea) => ({
           idProducto: linea.producto.idProducto,
           idIva: linea.producto.idIva,
@@ -252,26 +302,55 @@ function ModalEmision({ onCerrar }: { onCerrar: () => void }) {
         {emitirFactura.isError && <MensajeError error={emitirFactura.error} />}
 
         <Campo etiqueta="Cliente" requerido>
-          <Select value={idCliente} onChange={(e) => setIdCliente(e.target.value)}>
-            <option value="">Seleccionar</option>
-            {clientesEmpresa.map((c) => (
-              <option key={c.idCliente} value={c.idCliente}>
-                {c.nombres} — {c.identificacion}
-              </option>
-            ))}
-          </Select>
+          <SelectBuscable
+            valor={idCliente}
+            onCambiar={cambiarCliente}
+            placeholder="Buscar por nombre o cédula/RUC…"
+            opciones={clientesEmpresa.map((c) => ({
+              valor: c.idCliente,
+              etiqueta: `${c.nombres} — ${c.identificacion}`,
+            }))}
+          />
         </Campo>
 
-        <div className="grid grid-cols-1 items-end gap-2 sm:grid-cols-[1fr_100px_auto]">
-          <Campo etiqueta="Producto">
-            <Select value={productoSel} onChange={(e) => setProductoSel(e.target.value)}>
-              <option value="">Seleccionar</option>
-              {productosEmpresa.map((p) => (
-                <option key={p.idProducto} value={p.idProducto}>
-                  {p.nombre} · {formatearMoneda(p.precioUnitario)} (stock {p.stockActual})
+        {idCliente && (recetasPorFacturar.data ?? []).length > 0 && (
+          <Campo
+            etiqueta="Receta despachada por cobrar"
+            ayuda="Opcional. Carga los medicamentos que farmacia ya entregó; no se vuelven a descontar del stock."
+          >
+            <Select value={idReceta} onChange={(e) => elegirReceta(e.target.value)}>
+              <option value="">Sin receta (venta normal)</option>
+              {(recetasPorFacturar.data ?? []).map((r) => (
+                <option key={r.idReceta} value={r.idReceta}>
+                  {r.mascota} — despachada {formatearFechaHora(r.fechaDespacho ?? undefined)} (
+                  {r.lineas.length} medicamentos)
                 </option>
               ))}
             </Select>
+          </Campo>
+        )}
+
+        {idReceta && (
+          <div className="flex gap-2 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-800">
+            <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+            <p>
+              Cobrando una receta ya entregada en farmacia. Si añades otros productos o más
+              unidades, solo esos se descontarán del inventario.
+            </p>
+          </div>
+        )}
+
+        <div className="grid grid-cols-1 items-end gap-2 sm:grid-cols-[1fr_100px_auto]">
+          <Campo etiqueta="Producto">
+            <SelectBuscable
+              valor={productoSel}
+              onCambiar={setProductoSel}
+              placeholder="Buscar producto…"
+              opciones={productosEmpresa.map((p) => ({
+                valor: p.idProducto,
+                etiqueta: `${p.nombre} · ${formatearMoneda(p.precioUnitario)} (stock ${p.stockActual})`,
+              }))}
+            />
           </Campo>
           <Campo etiqueta="Cantidad">
             <Input

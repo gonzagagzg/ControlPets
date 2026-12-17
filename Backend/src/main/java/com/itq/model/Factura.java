@@ -12,6 +12,8 @@ public class Factura {
     private BigDecimal total;
     private String estado;
     private OffsetDateTime fecha;
+    /** Receta despachada que se cobra con esta factura (opcional). */
+    private UUID idReceta;
 
     public Factura() {}
 
@@ -27,6 +29,8 @@ public class Factura {
     public void setTotal(BigDecimal total) { this.total = total; }
     public String getEstado() { return estado; }
     public void setEstado(String estado) { this.estado = estado; }
+    public UUID getIdReceta() { return idReceta; }
+    public void setIdReceta(UUID idReceta) { this.idReceta = idReceta; }
     public OffsetDateTime getFecha() { return fecha; }
     public void setFecha(OffsetDateTime fecha) { this.fecha = fecha; }
 }

@@ -80,6 +80,7 @@ export function PaginaInventario() {
       <PaginaCrud<MovimientoInventario>
         titulo="Movimientos de inventario"
         singular="movimiento"
+        modulo="INVENTARIO"
         descripcion="Kardex de ingresos, egresos, ventas y ajustes"
         api={movimientosApi}
         campoId="idMovimiento"
@@ -88,6 +89,7 @@ export function PaginaInventario() {
         campos={[
           {
             nombre: 'idProducto',
+            buscable: true,
             etiqueta: 'Producto',
             tipo: 'select',
             requerido: true,
@@ -104,7 +106,14 @@ export function PaginaInventario() {
             requerido: true,
             opciones: TIPOS_MOVIMIENTO.map((t) => ({ valor: t, etiqueta: t })),
           },
-          { nombre: 'cantidad', etiqueta: 'Cantidad', tipo: 'numero', requerido: true, min: 1 },
+          {
+            nombre: 'cantidad',
+            etiqueta: 'Cantidad',
+            tipo: 'numero',
+            requerido: true,
+            min: 1,
+            formato: 'digitos',
+          },
           {
             nombre: 'fecha',
             etiqueta: 'Fecha y hora',

@@ -102,7 +102,7 @@ export function PaginaPanel() {
 
   const nombreVeterinario = (idVeterinario: string) => {
     const vet = (veterinarios.data ?? []).find((v) => v.idVeterinario === idVeterinario)
-    return vet ? (porUsuario.get(vet.idUsuario)?.nombres ?? '—') : '—'
+    return vet ? (vet.nombres ?? porUsuario.get(vet.idUsuario)?.nombres ?? '—') : '—'
   }
 
   if (

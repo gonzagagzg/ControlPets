@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { addDays, format, isSameDay, parseISO, startOfDay, startOfWeek } from 'date-fns'
 import { es } from 'date-fns/locale'
@@ -38,6 +38,18 @@ const TONO_ESTADO: Record<string, 'alerta' | 'exito' | 'peligro' | 'neutro'> = {
  * Sirve para comparar si dos citas coinciden en el mismo día y la misma hora
  * sin depender de offsets de zona horaria.
  */
+/** Minutos que ocupa cada cita (igual que CitaDAO.DURACION_CITA_MINUTOS). */
+const DURACION_CITA_MINUTOS = 30
+
+/** ¿Dos citas del mismo veterinario se solapan? Compara el instante real. */
+function chocan(a: string | null | undefined, b: string | null | undefined): boolean {
+  if (!a || !b) return false
+  const ta = new Date(a).getTime()
+  const tb = new Date(b).getTime()
+  if (Number.isNaN(ta) || Number.isNaN(tb)) return false
+  return Math.abs(ta - tb) < DURACION_CITA_MINUTOS * 60_000
+}
+
 function claveDiaHora(iso: string | null | undefined): string | null {
   if (!iso) return null
   const d = new Date(iso)
@@ -56,6 +68,8 @@ function claveDiaHora(iso: string | null | undefined): string | null {
 export function PaginaCitas() {
   const navigate = useNavigate()
   const idEmpresa = useSesion((s) => s.idEmpresa)
+  const idUsuarioSesion = useSesion((s) => s.idUsuario)
+  const esVeterinario = useSesion((s) => s.rol) === 'Veterinario'
 
   const [inicioSemana, setInicioSemana] = useState(() =>
     startOfWeek(new Date(), { weekStartsOn: 1 }),
@@ -88,10 +102,37 @@ export function PaginaCitas() {
     [veterinarios.data, idEmpresa],
   )
 
+  // Un Veterinario solo agenda a su propio nombre (el backend lo impone igual).
+  const veterinarioPropio = useMemo(
+    () => veterinariosEmpresa.find((v) => v.idUsuario === idUsuarioSesion),
+    [veterinariosEmpresa, idUsuarioSesion],
+  )
+  const veterinariosParaAgendar =
+    esVeterinario && veterinarioPropio ? [veterinarioPropio] : veterinariosEmpresa
+
+  /**
+   * Nombre visible de un veterinario. El backend ya lo envía con cada
+   * veterinario (el rol Veterinario no puede consultar Usuarios), así que
+   * nunca se muestra el identificador interno.
+   */
+  const etiquetaVeterinario = (v: (typeof veterinariosEmpresa)[number]) => {
+    const nombre = v.nombres ?? porUsuario.get(v.idUsuario)?.nombres ?? v.codigoVeterinario ?? 'Veterinario'
+    return v.especialidad ? `${nombre} · ${v.especialidad}` : nombre
+  }
+
+  // El Veterinario ve por defecto su propia agenda (puede cambiar el filtro).
+  useEffect(() => {
+    if (esVeterinario && veterinarioPropio && filtroVeterinario === '') {
+      setFiltroVeterinario(veterinarioPropio.idVeterinario)
+    }
+    // Solo al cargar sus datos por primera vez.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [esVeterinario, veterinarioPropio?.idVeterinario])
+
   const nombreVeterinario = (idVeterinario: string) => {
     const vet = veterinariosEmpresa.find((v) => v.idVeterinario === idVeterinario)
     if (!vet) return '—'
-    return porUsuario.get(vet.idUsuario)?.nombres ?? vet.especialidad ?? '—'
+    return etiquetaVeterinario(vet)
   }
 
   const dias = useMemo(
@@ -201,7 +242,7 @@ export function PaginaCitas() {
             <option value="">Todos los veterinarios</option>
             {veterinariosEmpresa.map((v) => (
               <option key={v.idVeterinario} value={v.idVeterinario}>
-                {porUsuario.get(v.idUsuario)?.nombres ?? v.idVeterinario}
+                {etiquetaVeterinario(v)}
               </option>
             ))}
           </Select>
@@ -327,7 +368,12 @@ export function PaginaCitas() {
         {errorDuplicado && <MensajeError error={new Error(errorDuplicado)} />}
         <FormularioCrud<Cita>
           edicion={Boolean(citaEditada)}
-          valoresIniciales={citaEditada ?? { estado: 'Pendiente' }}
+          valoresIniciales={
+            citaEditada ?? {
+              estado: 'Pendiente',
+              idVeterinario: esVeterinario ? veterinarioPropio?.idVeterinario : undefined,
+            }
+          }
           enviando={crear.isPending || actualizar.isPending}
           error={crear.error ?? actualizar.error}
           onCancelar={() => setModalAbierto(false)}
@@ -348,12 +394,13 @@ export function PaginaCitas() {
               // Al editar se ignora la propia cita que se está modificando.
               if (citaEditada && c.idCita === citaEditada.idCita) return false
               if (c.idVeterinario !== idVeterinario) return false
-              return claveDiaHora(c.fechaHora) === claveNueva
+              if (c.estado === 'Cancelada') return false
+              return chocan(c.fechaHora, fechaHora)
             })
 
             if (duplicada) {
               setErrorDuplicado(
-                'Ya existe una cita para este veterinario el mismo día a la misma hora. Elija otro horario.',
+                `El veterinario ya tiene una cita en ese horario (cada cita ocupa ${DURACION_CITA_MINUTOS} minutos). Elija otra hora.`,
               )
               return
             }
@@ -366,7 +413,8 @@ export function PaginaCitas() {
               )
             } else {
               crear.mutate(
-                { ...datos, idEmpresa: idEmpresa ?? undefined } as Partial<Cita>,
+                // Toda cita nueva nace "Pendiente"; el estado se cambia al editarla.
+                { ...datos, estado: 'Pendiente', idEmpresa: idEmpresa ?? undefined } as Partial<Cita>,
                 { onSuccess: () => setModalAbierto(false) },
               )
             }
@@ -374,6 +422,7 @@ export function PaginaCitas() {
           campos={[
             {
               nombre: 'idMascota',
+              buscable: true,
               etiqueta: 'Mascota',
               tipo: 'select',
               requerido: true,
@@ -387,9 +436,9 @@ export function PaginaCitas() {
               etiqueta: 'Veterinario',
               tipo: 'select',
               requerido: true,
-              opciones: veterinariosEmpresa.map((v) => ({
+              opciones: veterinariosParaAgendar.map((v) => ({
                 valor: v.idVeterinario,
-                etiqueta: porUsuario.get(v.idUsuario)?.nombres ?? v.idVeterinario,
+                etiqueta: etiquetaVeterinario(v),
               })),
             },
             {
@@ -399,13 +448,18 @@ export function PaginaCitas() {
               requerido: true,
               minFecha: 'hoy',
             },
-            {
-              nombre: 'estado',
-              etiqueta: 'Estado',
-              tipo: 'select',
-              requerido: true,
-              opciones: ESTADOS_CITA.map((e) => ({ valor: e, etiqueta: e })),
-            },
+            // El estado solo se elige al editar: al crear siempre es "Pendiente".
+            ...(citaEditada
+              ? [
+                  {
+                    nombre: 'estado' as const,
+                    etiqueta: 'Estado',
+                    tipo: 'select' as const,
+                    requerido: true,
+                    opciones: ESTADOS_CITA.map((e) => ({ valor: e, etiqueta: e })),
+                  },
+                ]
+              : []),
           ]}
         />
       </Modal>

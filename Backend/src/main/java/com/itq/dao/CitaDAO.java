@@ -5,7 +5,6 @@ import com.itq.model.Cita;
 
 import java.sql.*;
 import java.time.OffsetDateTime;
-import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -269,12 +268,31 @@ public class CitaDAO {
         }
     }
 
+    /** Minutos que ocupa cada cita en la agenda del veterinario. */
+    public static final int DURACION_CITA_MINUTOS = 30;
+
     /**
-     * Indica si ya existe una cita para el mismo veterinario, misma empresa y
-     * mismo día a la misma hora (precisión de minuto). Se puede excluir una
-     * cita por su id para no chocar contra sí misma al editar.
+     * Dos citas del mismo veterinario chocan si empiezan a menos de
+     * DURACION_CITA_MINUTOS una de otra. Se compara el INSTANTE real:
+     * la base devuelve la hora en UTC y el formulario la envía en hora de
+     * Ecuador (-05:00); equals() de OffsetDateTime las veía distintas.
      */
-    public boolean existeDuplicada(
+    public static boolean chocan(OffsetDateTime existente, OffsetDateTime nueva) {
+        if (existente == null || nueva == null) {
+            return false;
+        }
+        long minutos = Math.abs(
+                java.time.Duration.between(existente.toInstant(), nueva.toInstant()).toMinutes());
+        return minutos < DURACION_CITA_MINUTOS;
+    }
+
+    /**
+     * Indica si el veterinario ya tiene, en la misma empresa, una cita no
+     * cancelada que se solape con la nueva (cada cita ocupa
+     * DURACION_CITA_MINUTOS). Se puede excluir una cita por su id para no
+     * chocar contra sí misma al editar.
+     */
+        public boolean existeDuplicada(
             UUID idEmpresa,
             UUID idVeterinario,
             OffsetDateTime fechaHora,
@@ -307,8 +325,6 @@ public class CitaDAO {
 
             try (ResultSet rs = ps.executeQuery()) {
 
-                OffsetDateTime objetivo = fechaHora.truncatedTo(ChronoUnit.MINUTES);
-
                 while (rs.next()) {
 
                     UUID idCita = rs.getObject("id_cita", UUID.class);
@@ -319,12 +335,16 @@ public class CitaDAO {
                         continue;
                     }
 
+                    // Una cita cancelada libera el horario.
+                    if ("Cancelada".equalsIgnoreCase(rs.getString("estado"))) {
+
+                        continue;
+                    }
+
                     OffsetDateTime existente =
                             rs.getObject("fecha_hora", OffsetDateTime.class);
 
-                    if (existente != null
-                            && existente.truncatedTo(ChronoUnit.MINUTES)
-                                    .equals(objetivo)) {
+                    if (chocan(existente, fechaHora)) {
 
                         return true;
                     }

@@ -6,6 +6,7 @@ import { Boton, CabeceraPagina, Cargando, MensajeError, Modal } from '../ui'
 import { FormularioCrud } from './FormularioCrud'
 import { esSuperUsuario, filtrarPorEmpresa, useSesion } from '@/shared/session/sesion'
 import type { ConfiguracionCrud } from './tipos'
+import { usePermisos } from '@/shared/session/permisos'
 
 /**
  * Página CRUD completa a partir de una configuración declarativa.
@@ -26,6 +27,10 @@ export function PaginaCrud<T extends object>({
   valoresBase,
   cargando,
   bloqueoGestion,
+  modulo,
+  soloSuperUsuarioEdita,
+  genero,
+  filtro,
 }: ConfiguracionCrud<T>) {
   const idEmpresa = useSesion((s) => s.idEmpresa)
   const rol = useSesion((s) => s.rol)
@@ -38,6 +43,17 @@ export function PaginaCrud<T extends object>({
   // cliente simplemente no se aplica ni el filtro ni la inyección.
   const esSuper = esSuperUsuario(rol)
 
+  // Qué botones se muestran según los permisos del rol (el backend re-valida).
+  const permisos = usePermisos()
+  const puedeAccion = (accion: 'CREAR' | 'EDITAR' | 'ELIMINAR') =>
+    soloSuperUsuarioEdita ? esSuper : !modulo || permisos.puede(modulo, accion)
+  const puedeCrear = puedeAccion('CREAR')
+  const puedeEditar = puedeAccion('EDITAR')
+  const puedeEliminar = puedeAccion('ELIMINAR')
+
+  const femenino = genero ? genero === 'f' : /a$/i.test(singular.trim().split(' ')[0])
+  const articuloNuevo = femenino ? 'Nueva' : 'Nuevo'
+
   const [modalAbierto, setModalAbierto] = useState(false)
   const [registroEditado, setRegistroEditado] = useState<T | null>(null)
   const [registroAEliminar, setRegistroAEliminar] = useState<T | null>(null)
@@ -49,13 +65,15 @@ export function PaginaCrud<T extends object>({
 
   const datos = useMemo(() => {
     const registros = (lista.data ?? []) as T[]
-    return multiEmpresa && !esSuper
-      ? (filtrarPorEmpresa(registros as { idEmpresa?: string }[], idEmpresa) as T[])
-      : registros
-  }, [lista.data, multiEmpresa, idEmpresa, esSuper])
+    const deLaEmpresa =
+      multiEmpresa && !esSuper
+        ? (filtrarPorEmpresa(registros as { idEmpresa?: string }[], idEmpresa) as T[])
+        : registros
+    return filtro ? deLaEmpresa.filter(filtro) : deLaEmpresa
+  }, [lista.data, multiEmpresa, idEmpresa, esSuper, filtro])
 
   const columnasConAcciones = useMemo<ColumnDef<T, unknown>[]>(
-    () => [
+    () => !puedeEditar && !puedeEliminar ? columnas : [
       ...columnas,
       {
         id: 'acciones',
@@ -70,6 +88,7 @@ export function PaginaCrud<T extends object>({
 
           return (
             <div className="flex justify-end gap-1">
+              {puedeEditar && (
               <button
                 onClick={() => {
                   setRegistroEditado(row.original)
@@ -86,6 +105,8 @@ export function PaginaCrud<T extends object>({
               >
                 <Pencil className="h-4 w-4" />
               </button>
+              )}
+              {puedeEliminar && (
               <button
                 onClick={() => setRegistroAEliminar(row.original)}
                 disabled={bloqueado}
@@ -99,12 +120,13 @@ export function PaginaCrud<T extends object>({
               >
                 <Trash2 className="h-4 w-4" />
               </button>
+              )}
             </div>
           )
         },
       } as ColumnDef<T, unknown>,
     ],
-    [columnas, singular, bloqueoGestion],
+    [columnas, singular, bloqueoGestion, puedeEditar, puedeEliminar],
   )
 
   function abrirCreacion() {
@@ -158,7 +180,7 @@ export function PaginaCrud<T extends object>({
         titulo={titulo}
         descripcion={descripcion}
         acciones={
-          creacionBloqueadaPorSuper ? undefined : (
+          creacionBloqueadaPorSuper || !puedeCrear ? undefined : (
             <Boton onClick={abrirCreacion}>
               <Plus className="h-4 w-4" />
               Nuevo
@@ -192,13 +214,13 @@ export function PaginaCrud<T extends object>({
 
       <Modal
         abierto={modalAbierto}
-        titulo={registroEditado ? `Editar ${singular}` : `Nuevo ${singular}`}
+        titulo={registroEditado ? `Editar ${singular}` : `${articuloNuevo} ${singular}`}
         onCerrar={cerrarModal}
         ancho="max-w-2xl"
       >
         <FormularioCrud<T>
           campos={campos}
-          valoresIniciales={registroEditado ?? undefined}
+          valoresIniciales={registroEditado ?? (valoresBase as Partial<T> | undefined)}
           edicion={Boolean(registroEditado)}
           enviando={crear.isPending || actualizar.isPending}
           error={crear.error ?? actualizar.error}

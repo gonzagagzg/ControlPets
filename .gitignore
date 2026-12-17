@@ -74,3 +74,6 @@ Thumbs.db
 .env
 *.env
 !.env.example
+# Archivos locales de Tomcat/SmartTomcat (rutas de cada PC) y logs
+Backend/conf/
+Backend/logs/

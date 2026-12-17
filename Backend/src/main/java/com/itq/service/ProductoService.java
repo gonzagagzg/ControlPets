@@ -1,5 +1,7 @@
 package com.itq.service;
 
+
+import com.itq.validation.CampoValidator;
 import com.itq.dao.CategoriaDAO;
 import com.itq.dao.ProductoDAO;
 import com.itq.model.Producto;
@@ -230,14 +232,17 @@ public class ProductoService {
             );
         }
 
-        if (obj.getPrecioUnitario() == null ||
-                obj.getPrecioUnitario()
-                        .compareTo(BigDecimal.ZERO) < 0) {
+        obj.setNombre(
+                CampoValidator.nombreProducto(
+                        obj.getNombre()
+                )
+        );
 
-            throw new IllegalArgumentException(
-                    "El precio unitario no puede ser negativo"
-            );
-        }
+        obj.setPrecioUnitario(
+                CampoValidator.precio(
+                        obj.getPrecioUnitario()
+                )
+        );
 
         if (obj.getStockActual() < 0) {
             throw new IllegalArgumentException(

@@ -46,6 +46,8 @@ export interface Raza {
 export interface Vacuna {
   idVacuna: number
   nombre: string
+  /** Cada cuántos meses se repite (refuerzo). null = dosis única. */
+  intervaloMeses: number | null
 }
 
 export interface Categoria {
@@ -248,6 +250,10 @@ export interface Usuario {
    * creó sin correo). Es independiente de `activo` (bloqueo administrativo).
    */
   estadoCuenta?: 'pendiente' | 'activo' | null
+  /** Datos personales del empleado (obligatorios al crear). */
+  cedula?: string | null
+  telefono?: string | null
+  direccion?: string | null
 }
 
 export interface Veterinario {
@@ -256,6 +262,9 @@ export interface Veterinario {
   idEmpresa: Uuid
   codigoVeterinario: string | null
   especialidad: string | null
+  /** Datos del usuario vinculado (los devuelve el backend). */
+  usuario?: string
+  nombres?: string
 }
 
 export const ESTADOS_MENSUALIDAD = ['PENDIENTE', 'PAGADA', 'VENCIDA'] as const
@@ -303,6 +312,12 @@ export interface MascotaVacuna {
   idMascota: Uuid
   idVacuna: number
   fechaAplicacion: IsoDate
+  lote: string | null
+  /** Calculada por el backend: aplicación + intervalo de la vacuna. */
+  fechaProximaDosis: IsoDate | null
+  /** Veterinario que aplicó la vacuna. */
+  idVeterinario: Uuid | null
+  observaciones: string | null
 }
 
 export const ESTADOS_CITA = ['Pendiente', 'Atendida', 'Cancelada'] as const
@@ -332,6 +347,15 @@ export interface Receta {
   idEmpresa: Uuid
   idHistorial: Uuid
   indicacionesGenerales: string | null
+  /** 'Pendiente' hasta que Farmacia la entrega; luego 'Despachada'. */
+  estado: 'Pendiente' | 'Despachada'
+  fechaDespacho: string | null
+  idUsuarioDespacho: Uuid | null
+  /** Solo lectura (los envía el backend): a quién y cuándo se recetó. */
+  mascota?: string | null
+  propietario?: string | null
+  fechaConsulta?: IsoDateTime | null
+  veterinario?: string | null
 }
 
 export interface RecetaDetalle {
@@ -341,6 +365,8 @@ export interface RecetaDetalle {
   dosis: string
   frecuencia: string
   duracionDias: number
+  /** Unidades a entregar en farmacia. */
+  cantidad: number
 }
 
 /* ------------------------------------------------- inventario / facturación */
@@ -368,6 +394,16 @@ export interface Factura {
   total: number
   estado: EstadoFactura | string
   fecha: IsoDateTime
+  /** Receta despachada que se cobró con esta factura (si aplica). */
+  idReceta: Uuid | null
+}
+
+/** Receta despachada en farmacia pendiente de cobro (GET /api/facturas/recetas-por-facturar). */
+export interface RecetaPorFacturar {
+  idReceta: Uuid
+  fechaDespacho: IsoDateTime | null
+  mascota: string
+  lineas: { idProducto: Uuid; cantidad: number }[]
 }
 
 export interface FacturaDetalle {
@@ -383,6 +419,8 @@ export interface FacturaDetalle {
 /** Body de POST /api/facturas/emitir — emisión transaccional (cabecera + detalle). */
 export interface FacturaEmitirRequest {
   idCliente: Uuid
+  /** Receta despachada que se cobra: sus medicamentos no vuelven a descontar stock. */
+  idReceta?: Uuid
   detalles: Array<Pick<FacturaDetalle, 'idProducto' | 'idIva' | 'cantidad' | 'precioUnitario' | 'subtotal'>>
 }
 

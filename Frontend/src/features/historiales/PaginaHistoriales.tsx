@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom'
 import type { ColumnDef } from '@tanstack/react-table'
 import { ClipboardList, Plus, Trash2 } from 'lucide-react'
 import {
+  categoriasApi,
   citasApi,
   historialesApi,
   mascotasApi,
@@ -22,12 +23,14 @@ import {
   MensajeError,
   Modal,
   Select,
+  SelectBuscable,
   Tarjeta,
   TextArea,
 } from '@/shared/components/ui'
 import { formatearFechaHora, indexarPor } from '@/shared/lib/utils'
 import { limpiarDigitos } from '@/shared/lib/validacion'
 import { filtrarPorEmpresa, useSesion } from '@/shared/session/sesion'
+import { usePermisos } from '@/shared/session/permisos'
 import type { HistorialClinico, RecetaDetalle } from '@/shared/types/api'
 
 /**
@@ -301,10 +304,14 @@ function ModalConsulta({ idCita, onCerrar }: { idCita: string; onCerrar: () => v
 
 function SeccionReceta({ idHistorial }: { idHistorial: string }) {
   const idEmpresa = useSesion((s) => s.idEmpresa)
+  const permisos = usePermisos()
+  const puedeRecetar = permisos.puede('RECETAS', 'CREAR')
+  const puedeEditarRecetaPorRol = permisos.puede('RECETAS', 'EDITAR')
 
   const recetas = recetasApi.useLista()
   const detalles = recetaDetallesApi.useLista()
   const productos = productosApi.useLista()
+  const categorias = categoriasApi.useLista()
 
   const crearReceta = recetasApi.useCrear()
   const crearDetalle = recetaDetallesApi.useCrear()
@@ -312,6 +319,9 @@ function SeccionReceta({ idHistorial }: { idHistorial: string }) {
   const actualizarReceta = recetasApi.useActualizar()
 
   const receta = (recetas.data ?? []).find((r) => r.idHistorial === idHistorial)
+  // Una receta entregada en farmacia ya no se modifica (el stock se descontó).
+  const despachada = receta?.estado === 'Despachada'
+  const puedeEditarReceta = puedeEditarRecetaPorRol && !despachada
   const lineas = (detalles.data ?? []).filter((d) => d.idReceta === receta?.idReceta)
   const porProducto = useMemo(() => indexarPor(productos.data, 'idProducto'), [productos.data])
 
@@ -320,9 +330,25 @@ function SeccionReceta({ idHistorial }: { idHistorial: string }) {
     dosis: '',
     frecuencia: '',
     duracionDias: '',
+    cantidad: '1',
   })
 
   const productosEmpresa = filtrarPorEmpresa(productos.data, idEmpresa)
+  const categoriasEmpresa = filtrarPorEmpresa(categorias.data, idEmpresa)
+
+  // Al recetar, el veterinario elige primero la categoría y luego el
+  // medicamento. Solo se ofrecen productos con stock y sin caducar; no se
+  // muestra la cantidad exacta (eso lo controla Farmacia / Inventario).
+  const [idCategoria, setIdCategoria] = useState('')
+  const hoyIso = new Date().toISOString().slice(0, 10)
+  const productosDisponibles = productosEmpresa.filter(
+    (p) =>
+      p.stockActual > 0 &&
+      (!p.fechaCaducidad || p.fechaCaducidad >= hoyIso) &&
+      (idCategoria === '' || String(p.idCategoria) === idCategoria),
+  )
+  const disponibilidad = (p: { stockActual: number; stockMinimo: number }) =>
+    p.stockActual <= p.stockMinimo ? ' (pocas unidades)' : ''
 
   const [indicaciones, setIndicaciones] = useState('')
 
@@ -349,16 +375,18 @@ function SeccionReceta({ idHistorial }: { idHistorial: string }) {
         dosis: nuevo.dosis,
         frecuencia: nuevo.frecuencia,
         duracionDias: Number.parseInt(nuevo.duracionDias || '1', 10),
+        cantidad: Number.parseInt(nuevo.cantidad || '1', 10),
       } as Partial<RecetaDetalle>,
       {
-        onSuccess: () => setNuevo({ idProducto: '', dosis: '', frecuencia: '', duracionDias: '' }),
+        onSuccess: () =>
+          setNuevo({ idProducto: '', dosis: '', frecuencia: '', duracionDias: '', cantidad: '1' }),
       },
     )
   }
 
   // La tabla de líneas traduce idProducto -> nombre y depende de las recetas:
   // se espera a que carguen para no mostrar celdas vacías un instante.
-  if (recetas.isLoading || detalles.isLoading || productos.isLoading) {
+  if (recetas.isLoading || detalles.isLoading || productos.isLoading || categorias.isLoading) {
     return <Cargando />
   }
 
@@ -367,6 +395,7 @@ function SeccionReceta({ idHistorial }: { idHistorial: string }) {
       <Tarjeta titulo="Receta">
         <div className="flex items-center justify-between gap-4">
           <p className="text-sm text-slate-600">Esta consulta aún no tiene receta emitida.</p>
+          {puedeRecetar && (
           <Boton
             variante="secundario"
             cargando={crearReceta.isPending}
@@ -381,6 +410,7 @@ function SeccionReceta({ idHistorial }: { idHistorial: string }) {
             <ClipboardList className="h-4 w-4" />
             Emitir receta
           </Boton>
+          )}
         </div>
         {crearReceta.error && (
           <div className="mt-3">
@@ -392,7 +422,17 @@ function SeccionReceta({ idHistorial }: { idHistorial: string }) {
   }
 
   return (
-    <Tarjeta titulo="Receta" acciones={<Badge tono="info">{lineas.length} medicamentos</Badge>}>
+    <Tarjeta
+      titulo="Receta"
+      acciones={
+        <div className="flex gap-1.5">
+          <Badge tono={despachada ? 'exito' : 'alerta'}>
+            {despachada ? 'Despachada' : 'Pendiente de farmacia'}
+          </Badge>
+          <Badge tono="info">{lineas.length} medicamentos</Badge>
+        </div>
+      }
+    >
       <div className="space-y-3">
         {lineas.map((linea) => (
           <div
@@ -404,9 +444,11 @@ function SeccionReceta({ idHistorial }: { idHistorial: string }) {
                 {porProducto.get(linea.idProducto)?.nombre ?? 'Producto'}
               </p>
               <p className="text-xs text-slate-500">
-                {linea.dosis} · {linea.frecuencia} · {linea.duracionDias} días
+                {linea.dosis} · {linea.frecuencia} · {linea.duracionDias} días · entregar{' '}
+                {linea.cantidad ?? 1} u.
               </p>
             </div>
+            {puedeEditarReceta && (
             <button
               onClick={() => eliminarDetalle.mutate(linea.idDetalleReceta)}
               className="rounded-lg p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-600"
@@ -414,6 +456,7 @@ function SeccionReceta({ idHistorial }: { idHistorial: string }) {
             >
               <Trash2 className="h-4 w-4" />
             </button>
+            )}
           </div>
         ))}
 
@@ -423,22 +466,46 @@ function SeccionReceta({ idHistorial }: { idHistorial: string }) {
 
         {crearDetalle.error && <MensajeError error={crearDetalle.error} />}
 
-        <div className="grid grid-cols-1 items-end gap-2 border-t border-slate-200 pt-3 sm:grid-cols-5">
-          <div className="sm:col-span-2">
-            <Campo etiqueta="Producto">
-              <Select
-                value={nuevo.idProducto}
-                onChange={(e) => setNuevo({ ...nuevo, idProducto: e.target.value })}
-              >
-                <option value="">Seleccionar</option>
-                {productosEmpresa.map((p) => (
-                  <option key={p.idProducto} value={p.idProducto}>
-                    {p.nombre}
-                  </option>
-                ))}
-              </Select>
-            </Campo>
-          </div>
+        {puedeEditarReceta && (
+        <>
+        <div className="grid grid-cols-1 items-end gap-2 border-t border-slate-200 pt-3 sm:grid-cols-2">
+          <Campo etiqueta="Categoría">
+            <Select
+              value={idCategoria}
+              onChange={(e) => {
+                setIdCategoria(e.target.value)
+                setNuevo({ ...nuevo, idProducto: '' })
+              }}
+            >
+              <option value="">Todas las categorías</option>
+              {categoriasEmpresa.map((c) => (
+                <option key={c.idCategoria} value={String(c.idCategoria)}>
+                  {c.nombre}
+                </option>
+              ))}
+            </Select>
+          </Campo>
+          <Campo
+            etiqueta="Medicamento"
+            ayuda={
+              productosDisponibles.length === 0
+                ? 'No hay medicamentos disponibles en esta categoría'
+                : 'Solo se muestran productos con stock y sin caducar'
+            }
+          >
+            <SelectBuscable
+              valor={nuevo.idProducto}
+              onCambiar={(id) => setNuevo({ ...nuevo, idProducto: id })}
+              placeholder="Buscar medicamento…"
+              opciones={productosDisponibles.map((p) => ({
+                valor: p.idProducto,
+                etiqueta: `${p.nombre}${disponibilidad(p)}`,
+              }))}
+            />
+          </Campo>
+        </div>
+
+        <div className="grid grid-cols-1 items-end gap-2 sm:grid-cols-4">
           <Campo etiqueta="Dosis">
             <Input
               value={nuevo.dosis}
@@ -461,19 +528,38 @@ function SeccionReceta({ idHistorial }: { idHistorial: string }) {
               onChange={(e) => setNuevo({ ...nuevo, duracionDias: limpiarDigitos(e.target.value) })}
             />
           </Campo>
+          <Campo etiqueta="Cantidad a entregar">
+            <Input
+              type="number"
+              min={1}
+              max={999}
+              value={nuevo.cantidad}
+              onChange={(e) =>
+                setNuevo({ ...nuevo, cantidad: limpiarDigitos(e.target.value).slice(0, 3) })
+              }
+            />
+          </Campo>
         </div>
 
         <div className="flex justify-end">
           <Boton
             variante="secundario"
             cargando={crearDetalle.isPending}
-            disabled={!nuevo.idProducto || !nuevo.dosis || !nuevo.frecuencia}
+            disabled={
+              !nuevo.idProducto ||
+              !nuevo.dosis ||
+              !nuevo.frecuencia ||
+              !nuevo.cantidad ||
+              Number(nuevo.cantidad) < 1
+            }
             onClick={agregarLinea}
           >
             <Plus className="h-4 w-4" />
             Añadir medicamento
           </Boton>
         </div>
+        </>
+        )}
 
         <div className="border-t border-slate-200 pt-3">
           <Campo
@@ -484,6 +570,7 @@ function SeccionReceta({ idHistorial }: { idHistorial: string }) {
               rows={2}
               value={indicaciones}
               placeholder="Ej. administrar con alimento, mantener en reposo…"
+              disabled={!puedeEditarReceta}
               onChange={(e) => setIndicaciones(e.target.value)}
             />
           </Campo>
@@ -494,6 +581,7 @@ function SeccionReceta({ idHistorial }: { idHistorial: string }) {
             </div>
           )}
 
+          {puedeEditarReceta && (
           <div className="mt-2 flex justify-end">
             <Boton
               variante="secundario"
@@ -504,6 +592,7 @@ function SeccionReceta({ idHistorial }: { idHistorial: string }) {
               Guardar indicaciones
             </Boton>
           </div>
+          )}
         </div>
       </div>
     </Tarjeta>
